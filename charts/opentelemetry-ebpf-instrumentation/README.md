@@ -245,7 +245,7 @@ podAnnotations:
 | extraCapabilities | list | `[]` | Extra capabilities for unprivileged / less privileged setup. |
 | securityContext | object | `{"privileged":true}` | Security context for privileged setup. |
 | priorityClassName | string | `""` | Priority class name for the pods |
-| service.enabled | bool | `false` | whether to create a service for metrics |
+| service.enabled | bool | `false` | Whether to create a Service for metrics. The Service is omitted when neither an application nor an internal metrics target port is configured. |
 | service.type | string | `"ClusterIP"` | type of the service |
 | service.annotations | object | `{}` | Annotations for the agent Service and defaults for the cache Service. |
 | service.labels | object | `{}` | Service labels. |
