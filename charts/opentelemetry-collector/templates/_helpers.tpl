@@ -275,6 +275,7 @@ components:
     kubeletstats: kubelet_stats
   processors:
     k8sattributes: k8s_attributes
+    resourcedetection: resource_detection
   exporters:
     otlp: otlp_grpc
     otlphttp: otlp_http

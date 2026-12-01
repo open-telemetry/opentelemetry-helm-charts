@@ -4,6 +4,19 @@ These upgrade guidelines only contain instructions for version upgrades which re
 If the version you want to upgrade to is not listed here, then there is nothing to do for you.
 Just upgrade and enjoy.
 
+## 0.184.3 to 0.185.0
+
+The `rewriteDeprecatedComponentNames` flag now also renames the `resourcedetection` processor to `resource_detection`. OpenTelemetry Collector Contrib renamed the processor in v0.153.0, while `resourcedetection` remains available as a deprecated alias. With the flag enabled (the default), the resource-detection preset and any `resourcedetection` processor you define in `config.processors` are rewritten to `resource_detection`, and your settings are retained.
+
+If you use a Collector image older than v0.153.0 that does not recognize `resource_detection`, set `rewriteDeprecatedComponentNames: false` to keep using `resourcedetection`:
+
+```yaml
+rewriteDeprecatedComponentNames: false
+presets:
+  resourceDetection:
+    enabled: true
+```
+
 ## 0.182.0 to 0.183.0
 
 The `rewriteDeprecatedComponentNames` flag now also handles renaming the `kubeletstats` receiver to `kubelet_stats`. The `kubeletstats` receiver was renamed to `kubelet_stats` in OpenTelemetry Collector Contrib v0.152.0, and `kubeletstats` remains as a deprecated alias that logs a warning at runtime. The flag is enabled by default, and the `presets.kubeletMetrics` receiver — and any `kubeletstats` receiver you define in `config.receivers` — is automatically rewritten to `kubelet_stats` in the generated config.
