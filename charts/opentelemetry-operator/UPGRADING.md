@@ -6,7 +6,7 @@ The chart now supports separate `registry` and `repository` values for Operator-
 
 Fully qualified legacy repository references remain supported when the per-image registry is omitted, empty, or set to `ghcr.io`. Without a global registry override, the chart preserves the full legacy reference. With `global.imageRegistry`, it prefixes the full reference, including its original registry host. This also preserves fully qualified repository values carried forward with Helm's `--reuse-values`.
 
-For new configurations, use a path-only repository and set its registry separately. If the image is hosted on Docker Hub, set the per-image registry to `docker.io`; a non-empty `global.imageRegistry` still takes precedence.
+For new configurations, use a path-only repository and set its registry separately. When upgrading with Helm's `--reuse-values`, if an existing custom path-only repository was intended to resolve from Docker Hub, set that image's `registry` to `docker.io`. Path-only repositories otherwise use the effective registry: a non-empty `global.imageRegistry` takes precedence; otherwise, the per-image registry is used, falling back to `ghcr.io`.
 
 ## 0.129.x to 0.130.0
 
