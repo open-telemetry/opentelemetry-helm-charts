@@ -109,12 +109,14 @@ tests:
           path: spec.endpoints[1].path
           value: /metrics
 
-  - it: scrapes both paths when metrics share a port
+  - it: keeps the Config v2 path when the legacy env var is set
     set:
       service:
         enabled: true
       serviceMonitor:
         enabled: true
+      env:
+        OTEL_EBPF_INTERNAL_METRICS_PROMETHEUS_PATH: /legacy-env-metrics
       config:
         data:
           extensions:
@@ -340,7 +342,7 @@ tests:
           path: spec.endpoints[0].path
           value: /app-metrics
 
-  - it: preserves custom internal relabelings when metrics share a port
+  - it: runs the path relabeling after custom rules on a shared port
     set:
       service:
         enabled: true
@@ -352,6 +354,8 @@ tests:
               - action: replace
                 targetLabel: example_label
                 replacement: keep-me
+              - action: labeldrop
+                regex: metrics_path
       config:
         data:
           extensions:
@@ -365,13 +369,25 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.endpoints[1].relabelings
-          count: 2
+          count: 3
       - equal:
           path: spec.endpoints[1].relabelings[0].targetLabel
-          value: metrics_path
-      - equal:
-          path: spec.endpoints[1].relabelings[1].targetLabel
           value: example_label
       - equal:
-          path: spec.endpoints[1].relabelings[1].replacement
+          path: spec.endpoints[1].relabelings[0].replacement
           value: keep-me
+      - equal:
+          path: spec.endpoints[1].relabelings[1].action
+          value: labeldrop
+      - equal:
+          path: spec.endpoints[1].relabelings[1].regex
+          value: metrics_path
+      - equal:
+          path: spec.endpoints[1].relabelings[2].action
+          value: replace
+      - equal:
+          path: spec.endpoints[1].relabelings[2].sourceLabels[0]
+          value: __metrics_path__
+      - equal:
+          path: spec.endpoints[1].relabelings[2].targetLabel
+          value: metrics_path

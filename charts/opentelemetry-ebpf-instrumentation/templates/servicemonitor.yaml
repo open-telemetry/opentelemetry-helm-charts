@@ -64,7 +64,7 @@ spec:
     {{- if $samePort }}
     {{- $existingRelabelings := get $internalEndpoint "relabelings" | default list }}
     {{- $pathRelabeling := dict "action" "replace" "sourceLabels" (list "__metrics_path__") "targetLabel" "metrics_path" }}
-    {{- $_ := set $internalEndpoint "relabelings" (prepend $existingRelabelings $pathRelabeling) }}
+    {{- $_ := set $internalEndpoint "relabelings" (append $existingRelabelings $pathRelabeling) }}
     {{- end }}
     - {{- toYaml $internalEndpoint | nindent 6 }}
     {{- end }}
