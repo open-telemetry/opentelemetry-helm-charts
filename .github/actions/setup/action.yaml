@@ -21,8 +21,17 @@ runs:
       with:
         python-version: 3.14
 
+    - name: Install chart-testing prerequisites
+      shell: bash
+      run: |
+        set -Eeuo pipefail
+        if ! command -v envsubst > /dev/null; then
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes gettext-base
+        fi
+
     - name: Set up chart-testing
-      uses: helm/chart-testing-action@6ec842c01de15ebb84c8627d2744a0c2f2755c9f # v2.8.0
+      uses: helm/chart-testing-action@720270857a28afd41e2426521a7801db09e9b510 # v2.9.0
 
     - name: Create kind cluster
       uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
