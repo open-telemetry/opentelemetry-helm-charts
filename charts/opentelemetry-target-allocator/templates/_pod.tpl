@@ -47,7 +47,7 @@ containers:
             fieldPath: metadata.namespace
         {{- end }}
       {{- with .Values.targetAllocator.extraEnvs }}
-      {{- toYaml . | nindent 6 }}
+      {{- tpl (toYaml .) $ | nindent 6 }}
       {{- end }}
     {{- with .Values.targetAllocator.livenessProbe }}
     livenessProbe:
