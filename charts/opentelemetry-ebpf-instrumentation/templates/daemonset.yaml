@@ -31,9 +31,11 @@ spec:
         {{- include "obi.labels" . | nindent 8 }}
         app.kubernetes.io/component: workload
     spec:
-     {{- if .Values.serviceAccount.create }}
       serviceAccountName: {{ include "obi.serviceAccountName" . }}
-     {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- if eq .Values.preset "application" }}
       hostPID: true
       {{- end }}
@@ -118,7 +120,7 @@ spec:
           {{- end }}
           {{- range $key, $value := .Values.env }}
             - name: {{ $key }}
-              value: "{{ $value }}"
+              value: {{ $value | quote }}
           {{- end }}
           volumeMounts:
             - mountPath: /etc/ebpf-instrument/config

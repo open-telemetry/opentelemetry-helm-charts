@@ -5,6 +5,12 @@ namespaceOverride: ""
 # -- Top level field indicating an override for the chart name
 nameOverride: ""
 
+# -- Labels applied to all first-party resources rendered by this chart.
+# Chart-required labels and selectors always take precedence over these values.
+commonLabels: {}
+#   installer.example.com/name: my-otel-kube-stack-installer
+#   installer.example.com/version: "1.2.3"
+
 # -- Top level field specifying the name of the Kubernetes cluster.
 # When using a Managed Kubernetes Service, it's recommended to use the cluster name assigned by the service for
 # better integration.
@@ -369,6 +375,19 @@ defaultCRConfig:
   #   periodSeconds: 5
   #   timeoutSeconds: 2
   #   failureThreshold: 5
+
+  # -- Readiness probe configuration for the collector
+  readinessProbe: {}
+  #   periodSeconds: 5
+  #   failureThreshold: 3
+
+  # -- Startup probe configuration for the collector. Kubernetes runs no readiness
+  # probe until the startup probe succeeds, and the operator's default startup probe
+  # (from the health_check extension) checks every 10 s, so its period bounds how
+  # fast a new collector pod becomes ready.
+  startupProbe: {}
+  #   periodSeconds: 1
+  #   failureThreshold: 30
 
   # -- Observability configuration for the collector
   observability: {}
@@ -794,19 +813,19 @@ instrumentation:
     # -- This is the default collector's service
     # Upon creation of a tracing collector, edit this endpoint.
     endpoint: http://collector-collector:4317
-    # TLS configuration
-    # tls:
+    # -- TLS configuration for the instrumentation exporter
+    tls: {}
     #   secretName: otel-tls
     #   configMapName: otel-ca
     #   ca_file: ca.crt
     #   cert_file: tls.crt
     #   key_file: tls.key
 
-  # Image pull policy for auto-instrumentation
-  # imagePullPolicy: IfNotPresent
+  # -- Image pull policy for auto-instrumentation
+  imagePullPolicy: ""
 
-  # Security context for auto-instrumentation init containers
-  # initContainerSecurityContext:
+  # -- Security context for auto-instrumentation init containers
+  initContainerSecurityContext: {}
   #   runAsNonRoot: true
 
   # -- Resource configuration
