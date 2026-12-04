@@ -8,14 +8,20 @@ Just upgrade and enjoy.
 
 The `rewriteDeprecatedComponentNames` flag now also renames the `resourcedetection` processor to `resource_detection`. OpenTelemetry Collector Contrib renamed the processor in v0.153.0, while `resourcedetection` remains available as a deprecated alias. With the flag enabled (the default), the resource-detection preset and any `resourcedetection` processor you define in `config.processors` are rewritten to `resource_detection`, and your settings are retained.
 
-If you use a Collector image older than v0.153.0 that does not recognize `resource_detection`, set `rewriteDeprecatedComponentNames: false` to keep using `resourcedetection`:
+If you use a Collector image older than v0.153.0 that does not recognize `resource_detection`, set `rewriteDeprecatedComponentNames: false` to keep using `resourcedetection`.
+
+The flag only controls component names. The preset still defaults to the `k8s_api` detector, which Collector Contrib added in v0.154.0. Images older than that, including v0.152.0 and v0.153.0, need the legacy detector as well:
 
 ```yaml
 rewriteDeprecatedComponentNames: false
 presets:
   resourceDetection:
     enabled: true
+    k8snode:
+      enabled: true
 ```
+
+`rewriteDeprecatedComponentNames: false` is also required here, because when the flag is on the chart rewrites `k8snode` to `k8s_api`.
 
 ## 0.182.0 to 0.183.0
 

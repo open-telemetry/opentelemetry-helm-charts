@@ -813,19 +813,19 @@ extensions:
 {{- $_ := set $config "processors" $processors }}
 {{- if $config.service.pipelines.logs }}
   {{- $config = mustMergeOverwrite (dict "service" (dict "pipelines" (dict "logs" (dict "processors" list)))) $config }}
-  {{- if not (has $processorName $config.service.pipelines.logs.processors) }}
+  {{- if not (or (has "resourcedetection/env" $config.service.pipelines.logs.processors) (has "resource_detection/env" $config.service.pipelines.logs.processors)) }}
     {{- $_ := set $config.service.pipelines.logs "processors" (prepend $config.service.pipelines.logs.processors $processorName | uniq) }}
   {{- end }}
 {{- end }}
 {{- if $config.service.pipelines.metrics }}
   {{- $config = mustMergeOverwrite (dict "service" (dict "pipelines" (dict "metrics" (dict "processors" list)))) $config }}
-  {{- if not (has $processorName $config.service.pipelines.metrics.processors) }}
+  {{- if not (or (has "resourcedetection/env" $config.service.pipelines.metrics.processors) (has "resource_detection/env" $config.service.pipelines.metrics.processors)) }}
     {{- $_ := set $config.service.pipelines.metrics "processors" (prepend $config.service.pipelines.metrics.processors $processorName | uniq) }}
   {{- end }}
 {{- end }}
 {{- if $config.service.pipelines.traces }}
   {{- $config = mustMergeOverwrite (dict "service" (dict "pipelines" (dict "traces" (dict "processors" list)))) $config }}
-  {{- if not (has $processorName $config.service.pipelines.traces.processors) }}
+  {{- if not (or (has "resourcedetection/env" $config.service.pipelines.traces.processors) (has "resource_detection/env" $config.service.pipelines.traces.processors)) }}
     {{- $_ := set $config.service.pipelines.traces "processors" (prepend $config.service.pipelines.traces.processors $processorName | uniq) }}
   {{- end }}
 {{- end }}
