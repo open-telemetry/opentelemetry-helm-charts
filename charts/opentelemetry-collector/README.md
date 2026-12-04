@@ -111,8 +111,7 @@ The Collector binds its endpoints to `MY_POD_IP`, which Kubernetes sets to the
 Pod IP. When the Pod IP is IPv6, wrap it in brackets in settings that take a
 `host:port` pair.
 
-Save the following as `ipv6-values.yaml` to run the default receivers, health
-checks, and Prometheus self-scrape on the IPv6 Pod IP.
+*Example*: IPv6 Pod IP:
 
 ```yaml
 mode: deployment
@@ -151,17 +150,6 @@ config:
 
 The internal telemetry Prometheus reader takes a bare address in `host` and a
 separate `port`.
-
-With the Helm repository configured above, install the chart and check the
-Deployment rollout.
-
-```console
-helm install opentelemetry-collector open-telemetry/opentelemetry-collector \
-  --values ipv6-values.yaml \
-  --set image.repository=ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s \
-  --set command.name=otelcol-k8s
-kubectl rollout status deployment/opentelemetry-collector
-```
 
 ### Configuration for Kubernetes Container Logs
 
