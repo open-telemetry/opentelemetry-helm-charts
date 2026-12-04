@@ -21,7 +21,7 @@ presets:
       enabled: true
 ```
 
-`rewriteDeprecatedComponentNames: false` is also required here, because when the flag is on the chart rewrites `k8snode` to `k8s_api`.
+`rewriteDeprecatedComponentNames: false` is also required here, because when the flag is on the chart rewrites the `k8snode` detector and its `k8snode:` settings to `k8s_api`.
 
 ## 0.182.0 to 0.183.0
 
