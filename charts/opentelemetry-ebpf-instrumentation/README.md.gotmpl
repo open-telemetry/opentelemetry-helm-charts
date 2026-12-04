@@ -72,6 +72,34 @@ Config v2 does not automatically map legacy `OTEL_EBPF_*` environment
 variables. Add variables through `env` or `envValueFrom` and reference them
 explicitly from their canonical v2 field with `${VAR}`.
 
+### Using an External `ConfigMap`
+
+To manage the OBI configuration outside the chart, create a `ConfigMap` and
+point the chart at it with `config.name`. When `config.name` is set, the chart
+does not create its own `ConfigMap`.
+
+OBI opens `ebpf-instrument-config.yml`: the chart mounts the `ConfigMap` at
+`/etc/ebpf-instrument/config` and sets `OTEL_EBPF_CONFIG_PATH` to
+`/etc/ebpf-instrument/config/ebpf-instrument-config.yml`. Store the
+configuration under that key, whatever your local file is called. A Pod can
+only mount a `ConfigMap` from its own namespace, so create the `ConfigMap` in
+the namespace where OBI is installed.
+
+1. Create the `ConfigMap` from your configuration file:
+
+   ```console
+   kubectl create configmap <configmap-name> \
+     --from-file=ebpf-instrument-config.yml=<path-to-config-file> \
+     --namespace <obi-namespace>
+   ```
+
+2. Set the matching values:
+
+   ```yaml
+   config:
+     name: <configmap-name>
+   ```
+
 ### Configuring Dynamic `cluster_name`
 
 The `cluster_name` configuration can be set dynamically from user-provided

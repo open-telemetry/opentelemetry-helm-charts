@@ -104,6 +104,53 @@ config:
 
 The chart also provides several presets, detailed below, to help configure important Kubernetes components. For more details on each component, see [Kubernetes Collector Components](https://opentelemetry.io/docs/kubernetes/collector/components/).
 
+### Install on an IPv6-only cluster
+
+The Service IP family controls how Kubernetes routes traffic to the Collector.
+The Collector binds its endpoints to `MY_POD_IP`, which Kubernetes sets to the
+Pod IP. When the Pod IP is IPv6, wrap it in brackets in settings that take a
+`host:port` pair.
+
+*Example*: IPv6 Pod IP:
+
+```yaml
+mode: deployment
+service:
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv6]
+config:
+  extensions:
+    health_check:
+      endpoint: "[${env:MY_POD_IP}]:13133"
+  receivers:
+    jaeger:
+      protocols:
+        grpc:
+          endpoint: "[${env:MY_POD_IP}]:14250"
+        thrift_http:
+          endpoint: "[${env:MY_POD_IP}]:14268"
+        thrift_compact:
+          endpoint: "[${env:MY_POD_IP}]:6831"
+    otlp:
+      protocols:
+        grpc:
+          endpoint: "[${env:MY_POD_IP}]:4317"
+        http:
+          endpoint: "[${env:MY_POD_IP}]:4318"
+    prometheus:
+      config:
+        scrape_configs:
+          - job_name: opentelemetry-collector
+            scrape_interval: 10s
+            static_configs:
+              - targets: ["[${env:MY_POD_IP}]:8888"]
+    zipkin:
+      endpoint: "[${env:MY_POD_IP}]:9411"
+```
+
+The internal telemetry Prometheus reader takes a bare address in `host` and a
+separate `port`.
+
 ### ConfigMap templates in an umbrella chart
 
 When a parent chart provides the Collector's ConfigMap, set `configMap.create: false`,
