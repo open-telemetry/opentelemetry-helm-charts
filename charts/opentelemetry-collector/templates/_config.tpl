@@ -158,7 +158,7 @@ Build config file for daemonset OpenTelemetry Collector
 {{- $config = (include "opentelemetry-collector.applyClusterMetricsConfig" (dict "Values" $data "config" $config) | fromYaml) }}
 {{- end }}
 {{- if and .Values.presets.resourceDetection.enabled (or .Values.presets.resourceDetection.env.enabled .Values.presets.resourceDetection.k8s_api.enabled ((.Values.presets.resourceDetection.k8snode).enabled) .Values.presets.resourceDetection.eks.enabled .Values.presets.resourceDetection.aks.enabled .Values.presets.resourceDetection.gcp.enabled) }}
-{{- $config = (include "opentelemetry-collector.applyResourceDetectionConfig" (dict "Values" $data "config" $config) | fromYaml) }}
+{{- $config = (include "opentelemetry-collector.applyResourceDetectionConfig" (dict "Values" $data "config" $config "rewriteDeprecatedComponentNames" .Values.rewriteDeprecatedComponentNames) | fromYaml) }}
 {{- end }}
 {{- if .Values.rewriteDeprecatedComponentNames }}
 {{- $config = (include "opentelemetry-collector.rewriteDeprecatedComponentNames" (dict "config" $config) | fromYaml) }}
@@ -201,7 +201,7 @@ Build config file for deployment OpenTelemetry Collector
 {{- $config = (include "opentelemetry-collector.applyClusterMetricsConfig" (dict "Values" $data "config" $config) | fromYaml) }}
 {{- end }}
 {{- if and .Values.presets.resourceDetection.enabled (or .Values.presets.resourceDetection.env.enabled .Values.presets.resourceDetection.k8s_api.enabled ((.Values.presets.resourceDetection.k8snode).enabled) .Values.presets.resourceDetection.eks.enabled .Values.presets.resourceDetection.aks.enabled .Values.presets.resourceDetection.gcp.enabled) }}
-{{- $config = (include "opentelemetry-collector.applyResourceDetectionConfig" (dict "Values" $data "config" $config) | fromYaml) }}
+{{- $config = (include "opentelemetry-collector.applyResourceDetectionConfig" (dict "Values" $data "config" $config "rewriteDeprecatedComponentNames" .Values.rewriteDeprecatedComponentNames) | fromYaml) }}
 {{- end }}
 {{- if .Values.rewriteDeprecatedComponentNames }}
 {{- $config = (include "opentelemetry-collector.rewriteDeprecatedComponentNames" (dict "config" $config) | fromYaml) }}
@@ -776,7 +776,14 @@ extensions:
 {{- define "opentelemetry-collector.applyResourceDetectionConfig" -}}
 {{- $config := .config }}
 {{- $processors := get $config "processors" | default dict }}
+{{- $processorName := "resourcedetection/env" }}
+{{- if .rewriteDeprecatedComponentNames }}
+{{- $processorName = "resource_detection/env" }}
+{{- end }}
 {{- $resourceDetectionProcessor := get $processors "resourcedetection/env" | default dict }}
+{{- if .rewriteDeprecatedComponentNames }}
+{{- $resourceDetectionProcessor = mustMergeOverwrite $resourceDetectionProcessor (get $processors "resource_detection/env" | default dict) }}
+{{- end }}
 {{- $detectors := get $resourceDetectionProcessor "detectors" | default list }}
 {{- if .Values.Values.presets.resourceDetection.env.enabled }}
 {{- $detectors = append $detectors "env" | uniq }}
@@ -802,24 +809,24 @@ extensions:
 {{- $detectors = append $detectors "gcp" | uniq }}
 {{- end }}
 {{- $_ := set $resourceDetectionProcessor "detectors" $detectors }}
-{{- $_ := set $processors "resourcedetection/env" $resourceDetectionProcessor }}
+{{- $_ := set $processors $processorName $resourceDetectionProcessor }}
 {{- $_ := set $config "processors" $processors }}
 {{- if $config.service.pipelines.logs }}
   {{- $config = mustMergeOverwrite (dict "service" (dict "pipelines" (dict "logs" (dict "processors" list)))) $config }}
-  {{- if not (has "resourcedetection/env" $config.service.pipelines.logs.processors) }}
-    {{- $_ := set $config.service.pipelines.logs "processors" (prepend $config.service.pipelines.logs.processors "resourcedetection/env" | uniq) }}
+  {{- if not (or (has "resourcedetection/env" $config.service.pipelines.logs.processors) (has "resource_detection/env" $config.service.pipelines.logs.processors)) }}
+    {{- $_ := set $config.service.pipelines.logs "processors" (prepend $config.service.pipelines.logs.processors $processorName | uniq) }}
   {{- end }}
 {{- end }}
 {{- if $config.service.pipelines.metrics }}
   {{- $config = mustMergeOverwrite (dict "service" (dict "pipelines" (dict "metrics" (dict "processors" list)))) $config }}
-  {{- if not (has "resourcedetection/env" $config.service.pipelines.metrics.processors) }}
-    {{- $_ := set $config.service.pipelines.metrics "processors" (prepend $config.service.pipelines.metrics.processors "resourcedetection/env" | uniq) }}
+  {{- if not (or (has "resourcedetection/env" $config.service.pipelines.metrics.processors) (has "resource_detection/env" $config.service.pipelines.metrics.processors)) }}
+    {{- $_ := set $config.service.pipelines.metrics "processors" (prepend $config.service.pipelines.metrics.processors $processorName | uniq) }}
   {{- end }}
 {{- end }}
 {{- if $config.service.pipelines.traces }}
   {{- $config = mustMergeOverwrite (dict "service" (dict "pipelines" (dict "traces" (dict "processors" list)))) $config }}
-  {{- if not (has "resourcedetection/env" $config.service.pipelines.traces.processors) }}
-    {{- $_ := set $config.service.pipelines.traces "processors" (prepend $config.service.pipelines.traces.processors "resourcedetection/env" | uniq) }}
+  {{- if not (or (has "resourcedetection/env" $config.service.pipelines.traces.processors) (has "resource_detection/env" $config.service.pipelines.traces.processors)) }}
+    {{- $_ := set $config.service.pipelines.traces "processors" (prepend $config.service.pipelines.traces.processors $processorName | uniq) }}
   {{- end }}
 {{- end }}
 {{- $config | toYaml }}
@@ -887,7 +894,7 @@ gcp:
 {{- $detectorRenames := dig "detectors" dict $renames }}
 {{- if $detectorRenames }}
   {{- range $key, $proc := (index $config "processors") }}
-    {{- if and $proc (or (eq $key "resourcedetection") (hasPrefix "resourcedetection/" $key)) (index $proc "detectors") }}
+    {{- if and $proc (or (eq $key "resourcedetection") (hasPrefix "resourcedetection/" $key) (eq $key "resource_detection") (hasPrefix "resource_detection/" $key)) (index $proc "detectors") }}
       {{- $newDetectors := list }}
       {{- range (index $proc "detectors") }}
         {{- $name := . }}
@@ -899,6 +906,13 @@ gcp:
         {{- $newDetectors = append $newDetectors $name }}
       {{- end }}
       {{- $_ := set $proc "detectors" ($newDetectors | uniq) }}
+      {{- range $old, $new := $detectorRenames }}
+        {{- if hasKey $proc $old }}
+          {{- $existing := index $proc $new | default dict }}
+          {{- $_ := set $proc $new (mustMergeOverwrite $existing (index $proc $old)) }}
+          {{- $_ := unset $proc $old }}
+        {{- end }}
+      {{- end }}
     {{- end }}
   {{- end }}
 {{- end }}
