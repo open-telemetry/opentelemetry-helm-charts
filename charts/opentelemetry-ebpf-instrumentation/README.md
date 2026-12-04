@@ -72,6 +72,34 @@ Config v2 does not automatically map legacy `OTEL_EBPF_*` environment
 variables. Add variables through `env` or `envValueFrom` and reference them
 explicitly from their canonical v2 field with `${VAR}`.
 
+### Using an External `ConfigMap`
+
+To manage the OBI configuration outside the chart, create a `ConfigMap` and
+point the chart at it with `config.name`. When `config.name` is set, the chart
+does not create its own `ConfigMap`.
+
+OBI opens `ebpf-instrument-config.yml`: the chart mounts the `ConfigMap` at
+`/etc/ebpf-instrument/config` and sets `OTEL_EBPF_CONFIG_PATH` to
+`/etc/ebpf-instrument/config/ebpf-instrument-config.yml`. Store the
+configuration under that key, whatever your local file is called. A Pod can
+only mount a `ConfigMap` from its own namespace, so create the `ConfigMap` in
+the namespace where OBI is installed.
+
+1. Create the `ConfigMap` from your configuration file:
+
+   ```console
+   kubectl create configmap <configmap-name> \
+     --from-file=ebpf-instrument-config.yml=<path-to-config-file> \
+     --namespace <obi-namespace>
+   ```
+
+2. Set the matching values:
+
+   ```yaml
+   config:
+     name: <configmap-name>
+   ```
+
 ### Configuring Dynamic `cluster_name`
 
 The `cluster_name` configuration can be set dynamically from user-provided
@@ -277,7 +305,7 @@ podAnnotations:
 | dnsPolicy | string | `"ClusterFirstWithHostNet"` | Determines how DNS resolution is handled for that pod. If `.Values.preset` is set to `network` or network capture is enabled in `.Values.config.data`, Opentelemetry eBPF Instrumentation requires `hostNetwork` access, causing cluster service DNS resolution to fail. It is recommended not to change this if Opentelemetry eBPF Instrumentation sends traces and metrics to Grafana components via k8s service. |
 | config.skipConfigMapCheck | bool | `false` | set to true, to skip the check around the ConfigMap creation |
 | config.create | bool | `true` | set to true to create a ConfigMap from the effective OBI configuration |
-| config.name | string | `""` |  |
+| config.name | string | `""` | Name of an existing ConfigMap containing the OBI configuration. Leave empty to use the chart-managed ConfigMap. The ConfigMap must contain the key `ebpf-instrument-config.yml`. |
 | config.data | object | `{}` | OpenTelemetry eBPF Instrumentation configuration overrides. An empty map uses the chart's Config v2 defaults. Config v2 is detected by `extensions.obi.version: "2.0"`; non-empty data without that marker uses the legacy Config v1 defaults. This value is ignored for external ConfigMaps. Supports templating. To escape existing instances of {{ }}, use {{` <original content> `}}. For example, {{ REDACTED_EMAIL }} becomes {{` {{ REDACTED_EMAIL }} `}}. |
 | env | object | `{}` | Extra environment variables available to the OBI configuration. |
 | envValueFrom | object | `{}` | extra environment variables to be set from resources such as k8s configMaps/secrets |
