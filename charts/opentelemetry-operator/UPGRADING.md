@@ -2,11 +2,11 @@
 
 ## 0.130.0 to 0.131.0
 
-The chart now supports separate `registry` and `repository` values for Operator-managed images, along with `global.imageRegistry`. A non-empty global registry takes precedence over per-image registries. Otherwise, the chart uses the per-image registry and falls back to `ghcr.io`.
+The chart now supports separate `registry` and `repository` values for Operator-managed images, along with `global.imageRegistry`. A non-empty global registry takes precedence over per-image registries. When the per-image registry is empty, the chart uses `ghcr.io` for its default repositories.
 
-Fully qualified legacy repository references remain supported when the per-image registry is omitted, empty, or set to `ghcr.io`. Without a global registry override, the chart preserves the full legacy reference. With `global.imageRegistry`, it prefixes the full reference, including its original registry host. This also preserves fully qualified repository values carried forward with Helm's `--reuse-values`.
+Recognized fully qualified legacy references (with the per-image registry omitted, empty, or set to `ghcr.io`) are preserved as-is when no global override is set. Custom path-only repositories with an empty per-image registry retain their previous rendering when no global override is set. With a non-empty `global.imageRegistry`, the chart prefixes the legacy repository value as-is, including any registry host already in it. This also applies to values carried forward with Helm's `--reuse-values`.
 
-For new configurations, use a path-only repository and set its registry separately. When upgrading with Helm's `--reuse-values`, if an existing custom path-only repository was intended to resolve from Docker Hub, set that image's `registry` to `docker.io`. Path-only repositories otherwise use the effective registry: a non-empty `global.imageRegistry` takes precedence; otherwise, the per-image registry is used, falling back to `ghcr.io`.
+For new custom path-only repository values, set the per-image registry explicitly to the intended host, such as `ghcr.io` or `docker.io`. When `global.imageRegistry` is empty, leaving the registry empty on a customized repository preserves its previous rendering; a non-empty `global.imageRegistry` takes precedence.
 
 ## 0.129.x to 0.130.0
 

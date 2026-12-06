@@ -369,43 +369,43 @@ EOF
 | pdb.create | bool | `false` | Enable/disable a Pod Disruption Budget creation |
 | pdb.minAvailable | int | `1` | Minimum number/percentage of pods that should remain scheduled |
 | pdb.maxUnavailable | string | `""` | Maximum number/percentage of pods that may be made unavailable |
-| manager.image.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.image.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.image.repository | string | `"open-telemetry/opentelemetry-operator/opentelemetry-operator"` |  |
 | manager.image.tag | string | `""` | Overrides the image tag whose default is the chart appVersion. |
 | manager.image.imagePullPolicy | string | `"IfNotPresent"` |  |
-| manager.collectorImage.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.collectorImage.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.collectorImage.repository | string | `"open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s"` |  |
 | manager.collectorImage.tag | string | `"0.165.0"` |  |
-| manager.opampBridgeImage.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.opampBridgeImage.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.opampBridgeImage.repository | string | `""` |  |
 | manager.opampBridgeImage.tag | string | `""` |  |
-| manager.targetAllocatorImage.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.targetAllocatorImage.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.targetAllocatorImage.repository | string | `"open-telemetry/opentelemetry-operator/target-allocator"` |  |
 | manager.targetAllocatorImage.tag | string | `"0.165.0"` |  |
-| manager.autoInstrumentationImage.java.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.autoInstrumentationImage.java.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.java.repository | string | `""` |  |
 | manager.autoInstrumentationImage.java.tag | string | `""` |  |
-| manager.autoInstrumentationImage.nodejs.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.autoInstrumentationImage.nodejs.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.nodejs.repository | string | `""` |  |
 | manager.autoInstrumentationImage.nodejs.tag | string | `""` |  |
-| manager.autoInstrumentationImage.python.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.autoInstrumentationImage.python.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.python.repository | string | `""` |  |
 | manager.autoInstrumentationImage.python.tag | string | `""` |  |
-| manager.autoInstrumentationImage.dotnet.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.autoInstrumentationImage.dotnet.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.dotnet.repository | string | `""` |  |
 | manager.autoInstrumentationImage.dotnet.tag | string | `""` |  |
-| manager.autoInstrumentationImage.apacheHttpd.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.autoInstrumentationImage.apacheHttpd.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.apacheHttpd.repository | string | `""` |  |
 | manager.autoInstrumentationImage.apacheHttpd.tag | string | `""` |  |
-| manager.autoInstrumentationImage.nginx.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.autoInstrumentationImage.nginx.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentationImage.nginx.repository | string | `""` |  |
 | manager.autoInstrumentationImage.nginx.tag | string | `""` |  |
-| manager.autoInstrumentationImage.go | object | `{"registry":"ghcr.io","repository":"","tag":""}` | To enable Go instrumentation, manager.autoInstrumentation.go.enabled must be set to true |
-| manager.autoInstrumentationImage.go.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
-| manager.autoInstrumentationImage.php | object | `{"registry":"ghcr.io","repository":"","tag":""}` | To enable PHP instrumentation, manager.autoInstrumentation.php.enabled must be set to true |
-| manager.autoInstrumentationImage.php.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
-| manager.autoInstrumentationImage.ruby | object | `{"registry":"ghcr.io","repository":"","tag":""}` | To enable Ruby instrumentation, manager.autoInstrumentation.ruby.enabled must be set to true |
-| manager.autoInstrumentationImage.ruby.registry | string | `"ghcr.io"` | Registry for this image. Empty values fall back to `ghcr.io`; a non-empty `global.imageRegistry` takes precedence. |
+| manager.autoInstrumentationImage.go | object | `{"registry":"","repository":"","tag":""}` | To enable Go instrumentation, manager.autoInstrumentation.go.enabled must be set to true |
+| manager.autoInstrumentationImage.go.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
+| manager.autoInstrumentationImage.php | object | `{"registry":"","repository":"","tag":""}` | To enable PHP instrumentation, manager.autoInstrumentation.php.enabled must be set to true |
+| manager.autoInstrumentationImage.php.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
+| manager.autoInstrumentationImage.ruby | object | `{"registry":"","repository":"","tag":""}` | To enable Ruby instrumentation, manager.autoInstrumentation.ruby.enabled must be set to true |
+| manager.autoInstrumentationImage.ruby.registry | string | `""` | Per-image registry. Empty uses `ghcr.io` for default repositories and preserves custom legacy paths; `global.imageRegistry` takes precedence when set. |
 | manager.autoInstrumentation.go.enabled | bool | `false` | Enable Go auto-instrumentation support in the operator. |
 | manager.autoInstrumentation.php.enabled | bool | `false` | Enable PHP auto-instrumentation support in the operator. |
 | manager.autoInstrumentation.ruby.enabled | bool | `false` | Enable Ruby auto-instrumentation support in the operator. |

@@ -195,8 +195,8 @@ Legacy repository values retain their existing behavior.
 {{- $repository := .image.repository | default "" -}}
 {{- $repositoryHost := first (splitList "/" $repository) -}}
 {{- $repositoryHasRegistry := and (contains "/" $repository) (or (contains "." $repositoryHost) (contains ":" $repositoryHost) (eq $repositoryHost "localhost")) -}}
-{{- if and
-  (ne $repository "")
+{{- $registryIsUnset := or (not (hasKey .image "registry")) (empty .image.registry) -}}
+{{- $legacyFullyQualifiedRepository := and
   $repositoryHasRegistry
   (or
     (not (hasKey .image "registry"))
@@ -208,6 +208,13 @@ Legacy repository values retain their existing behavior.
     )
   )
 -}}
+{{- $legacyPathOnlyRepository := and
+  (ne $repository "")
+  (ne $repository .defaultRepository)
+  (not $repositoryHasRegistry)
+  $registryIsUnset
+-}}
+{{- if or $legacyFullyQualifiedRepository $legacyPathOnlyRepository -}}
 true
 {{- end -}}
 {{- end -}}

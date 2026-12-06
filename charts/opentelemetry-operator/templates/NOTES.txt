@@ -29,7 +29,7 @@
   (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.nginx "defaultRepository" ""))
   (include "opentelemetry-operator.usesLegacyImageRepository" (dict "image" .Values.manager.autoInstrumentationImage.ruby "defaultRepository" ""))
 }}
-[NOTE] Legacy image repository values were detected. Without a global.imageRegistry override, the chart preserves the repository as-is. When global.imageRegistry is non-empty, the chart prefixes the full legacy repository reference, including its registry host. To migrate to separate registry and repository values, move the registry host to the per-image registry and keep only the repository path; set the per-image registry to "" to use global.imageRegistry (falling back to ghcr.io when global.imageRegistry is empty), or set a non-default per-image registry and leave global.imageRegistry empty. If your mirror requires the source registry host in the repository path, keep it there.
+[NOTE] Legacy image repository values were detected. Without a non-empty global.imageRegistry, legacy repositories are rendered as-is. With a non-empty global.imageRegistry, the chart prefixes the legacy repository value, including any registry host already in the path. To migrate to separate registry and repository values, set the intended per-image registry explicitly and keep only the repository path. Custom path-only repositories with an empty per-image registry retain their previous rendering when no global override is set.
 {{- end }}
 
 {{ $.Chart.Name }} has been installed. Check its status by running:
