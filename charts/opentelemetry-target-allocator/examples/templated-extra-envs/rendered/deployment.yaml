@@ -1,0 +1,91 @@
+---
+# Source: opentelemetry-target-allocator/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: default
+  name: example-opentelemetry-target-allocator-ta
+  labels:
+    helm.sh/chart: opentelemetry-target-allocator-0.165.1
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: opentelemetry-target-allocator
+    app.kubernetes.io/version: "0.165.0"
+    app.kubernetes.io/name: opentelemetry-target-allocator
+    app.kubernetes.io/instance: example
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opentelemetry-target-allocator
+      app.kubernetes.io/instance: example
+  template:
+    metadata:
+      annotations:
+        checksum/config: 0925e24891a943f9b088ce3bbedf4087fb9d2d8a59b83bd49b27d32dbe26039a
+      labels:
+        helm.sh/chart: opentelemetry-target-allocator-0.165.1
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/part-of: opentelemetry-target-allocator
+        app.kubernetes.io/version: "0.165.0"
+        app.kubernetes.io/name: opentelemetry-target-allocator
+        app.kubernetes.io/instance: example
+    spec:
+      serviceAccountName: example-opentelemetry-target-allocator-ta
+      automountServiceAccountToken: false
+      containers:
+        - name: targetallocator
+          image: ghcr.io/open-telemetry/opentelemetry-operator/target-allocator:0.165.0
+          ports:
+            - containerPort: 8080
+              name: http-port
+          volumeMounts:
+            - name: config-volume
+              mountPath: /conf/
+            - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              name: serviceaccount-token
+              readOnly: true
+          env: # Workaround for https://github.com/open-telemetry/opentelemetry-operator/pull/3976
+            - name: OTELCOL_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: RELEASE_NAMESPACE
+              value: 'default'
+            - name: COLLECTOR_SERVICE
+              value: 'example-collector.default.svc'
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: config-volume
+          configMap:
+            name: example-opentelemetry-target-allocator-ta-configmap
+            items:
+              - key: targetallocator.yaml
+                path: targetallocator.yaml
+        - name: serviceaccount-token
+          projected:
+            defaultMode: 0444
+            sources:
+              - serviceAccountToken:
+                  path: token
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        apiVersion: v1
+                        fieldPath: metadata.namespace
