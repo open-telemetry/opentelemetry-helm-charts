@@ -99,7 +99,10 @@ targetAllocator:
   # -- Pod labels to add to the target allocator pod
   podLabels: {}
 
-  # -- Extra environment variables to set in the target allocator container. Values are rendered with `tpl`, so they can reference other values (e.g. `{{ .Values.global.clusterName }}`).
+  # Supports templating, so values can reference other values (e.g. `{{ .Values.global.clusterName }}`).
+  # To escape existing instances of {{ }}, use {{` <original content> `}}.
+  # For example, {{ .Env.FOO }} becomes {{` {{ .Env.FOO }} `}}.
+  # -- Extra environment variables to set in the target allocator container. Supports templating; see the prose above this key in values.yaml.
   # Ref: https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/
   extraEnvs: []
   # extraEnvs:
