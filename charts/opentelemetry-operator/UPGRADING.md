@@ -1,6 +1,6 @@
 # Upgrade guidelines
 
-## 0.130.0 to 0.131.0
+## 0.131.0 to 0.132.0
 
 The chart now supports separate `registry` and `repository` values for Operator-managed images, along with `global.imageRegistry`. A non-empty global registry takes precedence over per-image registries. When the per-image registry is empty, the chart uses `ghcr.io` for its default repositories.
 
