@@ -105,7 +105,7 @@ spec:
     capabilities:
       drop: [ALL]
       add: ["BPF", "PERFMON", "SYS_PTRACE", "SYS_RESOURCE", "DAC_READ_SEARCH", "SYSLOG", "CHECKPOINT_RESTORE", "IPC_LOCK"]
-  {{- else if and (not ($collector.securityContext)) ((dig "presets" "logsCollection" "storeCheckpoints" false $collector)) }}
+  {{- else if and (not ($collector.securityContext)) (dig "presets" "logsCollection" "enabled" false $collector) (dig "presets" "logsCollection" "storeCheckpoints" false $collector) }}
     runAsUser: 0
     runAsGroup: 0
   {{- else -}}
@@ -179,7 +179,7 @@ spec:
   {{- toYaml . | nindent 4}}
   {{- end }}
   {{- end }}
-  {{- if or ((dig "presets" "logsCollection" "enabled" false $collector)) ((dig "presets" "logsCollection" "storeCheckpoints" false $collector)) ((dig "presets" "hostMetrics" "enabled" false $collector)) ((dig "presets" "profiling" "enabled" false $collector)) ($collector.volumeMounts) }}
+  {{- if or ((dig "presets" "logsCollection" "enabled" false $collector)) ((dig "presets" "hostMetrics" "enabled" false $collector)) ((dig "presets" "profiling" "enabled" false $collector)) ($collector.volumeMounts) }}
   volumeMounts:
   {{- if (dig "presets" "logsCollection" "enabled" false $collector) }}
   - name: varlogpods
@@ -189,7 +189,7 @@ spec:
     mountPath: /var/lib/docker/containers
     readOnly: true
   {{- end }}
-  {{- if (dig "presets" "logsCollection" "storeCheckpoints" false $collector)}}
+  {{- if and (dig "presets" "logsCollection" "enabled" false $collector) (dig "presets" "logsCollection" "storeCheckpoints" false $collector) }}
   - name: varlibotelcol
     mountPath: /var/lib/otelcol
   {{- end }}
@@ -255,7 +255,7 @@ spec:
   tolerations:
   {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- if or ((dig "presets" "logsCollection" "enabled" false $collector)) ((dig "presets" "logsCollection" "storeCheckpoints" false $collector)) ((dig "presets" "hostMetrics" "enabled" false $collector)) ((dig "presets" "profiling" "enabled" false $collector)) ($collector.volumes) }}
+  {{- if or ((dig "presets" "logsCollection" "enabled" false $collector)) ((dig "presets" "hostMetrics" "enabled" false $collector)) ((dig "presets" "profiling" "enabled" false $collector)) ($collector.volumes) }}
   volumes:
   {{- if (dig "presets" "logsCollection" "enabled" false $collector) }}
   - name: varlogpods
