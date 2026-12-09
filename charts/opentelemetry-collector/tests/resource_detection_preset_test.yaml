@@ -77,3 +77,127 @@ tests:
       - matchRegex:
           path: data.relay
           pattern: "(?s)traces:.*?processors:\\n\\s+- memory_limiter\\n\\s+- resource_detection/env\\n\\s+- batch"
+
+  - it: keeps the active k8s_api settings when legacy k8snode settings are also present
+    set:
+      mode: daemonset
+      image:
+        repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      command:
+        name: otelcol-k8s
+      presets:
+        resourceDetection:
+          enabled: true
+      config:
+        processors:
+          resource_detection/env:
+            k8s_api:
+              node_from_env_var: ACTIVE_NODE
+            k8snode:
+              node_from_env_var: LEGACY_NODE
+    asserts:
+      - matchRegex:
+          path: data.relay
+          pattern: "k8s_api:\\n\\s+node_from_env_var: ACTIVE_NODE"
+      - notMatchRegex:
+          path: data.relay
+          pattern: "LEGACY_NODE"
+      - notMatchRegex:
+          path: data.relay
+          pattern: "k8snode"
+
+  - it: keeps the active k8s_api settings when the legacy settings sit under the old processor name
+    set:
+      mode: daemonset
+      image:
+        repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      command:
+        name: otelcol-k8s
+      presets:
+        resourceDetection:
+          enabled: true
+      config:
+        processors:
+          resourcedetection/env:
+            k8snode:
+              node_from_env_var: LEGACY_NODE
+          resource_detection/env:
+            k8s_api:
+              node_from_env_var: ACTIVE_NODE
+    asserts:
+      - matchRegex:
+          path: data.relay
+          pattern: "k8s_api:\\n\\s+node_from_env_var: ACTIVE_NODE"
+      - notMatchRegex:
+          path: data.relay
+          pattern: "LEGACY_NODE"
+
+  - it: uses legacy k8snode settings for k8s_api when there are no k8s_api settings
+    set:
+      mode: daemonset
+      image:
+        repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      command:
+        name: otelcol-k8s
+      presets:
+        resourceDetection:
+          enabled: true
+      config:
+        processors:
+          resourcedetection/env:
+            k8snode:
+              node_from_env_var: LEGACY_NODE
+    asserts:
+      - matchRegex:
+          path: data.relay
+          pattern: "k8s_api:\\n\\s+node_from_env_var: LEGACY_NODE"
+      - notMatchRegex:
+          path: data.relay
+          pattern: "k8snode"
+
+  - it: fills in settings missing from k8s_api with legacy k8snode settings
+    set:
+      mode: daemonset
+      image:
+        repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      command:
+        name: otelcol-k8s
+      presets:
+        resourceDetection:
+          enabled: true
+      config:
+        processors:
+          resource_detection/env:
+            k8s_api:
+              node_from_env_var: ACTIVE_NODE
+            k8snode:
+              node_from_env_var: LEGACY_NODE
+              auth_type: kubeConfig
+    asserts:
+      - matchRegex:
+          path: data.relay
+          pattern: "k8s_api:\\n\\s+auth_type: kubeConfig\\n\\s+node_from_env_var: ACTIVE_NODE"
+      - notMatchRegex:
+          path: data.relay
+          pattern: "LEGACY_NODE"
+
+  - it: with rewrite disabled, leaves k8snode settings alone
+    set:
+      mode: daemonset
+      image:
+        repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      command:
+        name: otelcol-k8s
+      rewriteDeprecatedComponentNames: false
+      presets:
+        resourceDetection:
+          enabled: true
+      config:
+        processors:
+          resourcedetection/env:
+            k8snode:
+              node_from_env_var: LEGACY_NODE
+    asserts:
+      - matchRegex:
+          path: data.relay
+          pattern: "k8snode:\\n\\s+node_from_env_var: LEGACY_NODE"

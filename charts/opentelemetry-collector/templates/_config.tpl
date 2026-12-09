@@ -908,8 +908,8 @@ gcp:
       {{- $_ := set $proc "detectors" ($newDetectors | uniq) }}
       {{- range $old, $new := $detectorRenames }}
         {{- if hasKey $proc $old }}
-          {{- $existing := index $proc $new | default dict }}
-          {{- $_ := set $proc $new (mustMergeOverwrite $existing (index $proc $old)) }}
+          {{- $legacy := deepCopy (index $proc $old | default dict) }}
+          {{- $_ := set $proc $new (mustMergeOverwrite $legacy (index $proc $new | default dict)) }}
           {{- $_ := unset $proc $old }}
         {{- end }}
       {{- end }}
