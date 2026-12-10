@@ -895,8 +895,9 @@ gcp:
 {{- if $detectorRenames }}
   {{- range $key, $proc := (index $config "processors") }}
     {{- if and $proc (or (eq $key "resourcedetection") (hasPrefix "resourcedetection/" $key) (eq $key "resource_detection") (hasPrefix "resource_detection/" $key)) (index $proc "detectors") }}
+      {{- $listed := index $proc "detectors" }}
       {{- $newDetectors := list }}
-      {{- range (index $proc "detectors") }}
+      {{- range $listed }}
         {{- $name := . }}
         {{- range $old, $new := $detectorRenames }}
           {{- if eq $name $old }}
@@ -909,7 +910,13 @@ gcp:
       {{- range $old, $new := $detectorRenames }}
         {{- if hasKey $proc $old }}
           {{- $legacy := deepCopy (index $proc $old | default dict) }}
-          {{- $_ := set $proc $new (mustMergeOverwrite $legacy (index $proc $new | default dict)) }}
+          {{- $current := deepCopy (index $proc $new | default dict) }}
+          {{- /* The settings of the detector that is listed win. The new name wins when both or neither are listed. */}}
+          {{- if and (has $old $listed) (not (has $new $listed)) }}
+            {{- $_ := set $proc $new (mustMergeOverwrite $current $legacy) }}
+          {{- else }}
+            {{- $_ := set $proc $new (mustMergeOverwrite $legacy $current) }}
+          {{- end }}
           {{- $_ := unset $proc $old }}
         {{- end }}
       {{- end }}
