@@ -63,7 +63,8 @@ text for these events.
   query sample and top query events, shown in the PostgreSQL dashboard. The
   `postgresql/init.sql` script grants `monitoring_user` the read access it
   needs.
-* New Grafana dashboards: `valkey-dashboard` and `agent-services`.
+* New Grafana dashboards: `valkey-dashboard`, `agent-services`,
+  `self-observability` and `events-by-name`.
 
 The demo's Valkey server log collection (`file_log/valkey`) is not ported,
 as it relies on a volume shared between Valkey and the collector.
