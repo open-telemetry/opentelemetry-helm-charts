@@ -235,12 +235,60 @@ components:
         value: "8013"
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
         value: http://$(OTEL_COLLECTOR_NAME):4318
-      - name: OTEL_LOGS_EXPORTER
-        value: otlp
-      - name: OTEL_EXPERIMENTAL_SDK_TELEMETRY_VERSION
-        value: latest
+      - name: OTEL_CONFIG_FILE
+        value: /otel-config.yml
       - name: OTEL_RESOURCE_ATTRIBUTES_EXTRA
         value: service.criticality=medium
+    mountedConfigMaps:
+      - name: ad-otel-config
+        mountPath: /otel-config.yml
+        subPath: otel-config.yml
+        data:
+          otel-config.yml: |
+            file_format: "1.2"
+            disabled: false
+            log_level: info
+            logger_provider:
+              processors:
+                - batch:
+                    exporter:
+                      otlp_http:
+                        endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/logs
+            meter_provider:
+              readers:
+                - periodic:
+                    exporter:
+                      otlp_http:
+                        endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/metrics
+                        temporality_preference: ${OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE:-cumulative}
+                        default_histogram_aggregation: ${OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION:-explicit_bucket_histogram}
+            tracer_provider:
+              processors:
+                - batch:
+                    exporter:
+                      otlp_http:
+                        endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/traces
+            propagator:
+              composite:
+                - tracecontext:
+                - baggage:
+            resource:
+              attributes_list: ${OTEL_RESOURCE_ATTRIBUTES}
+              detection/development:
+                detectors:
+                  - container:
+                  - host:
+                  - process:
+                  - service:
+            instrumentation/development:
+              java:
+                log4j_appender:
+                  mdc_attributes/development:
+                    included:
+                      - demo.ad.request_type
+                      - demo.ad.response_type
+                otel_sdk:
+                  internal_telemetry_version: latest
     resources:
       limits:
         memory: 300Mi
@@ -265,6 +313,10 @@ components:
         value: flagd
       - name: FLAGD_PORT
         value: "8013"
+      - name: FLAGD_OFREP_PORT
+        value: "8016"
+      - name: FLAGD_PROTOCOL
+        value: grpc
       - name: MCP_ENDPOINT
         value: mcp
       - name: MCP_PORT
@@ -274,7 +326,7 @@ components:
       - name: LLM_BASE_URL
         value: https://local-llm.com
       - name: LLM_MODEL
-        value: azure/gpt-5.5
+        value: claude-opus-4-7
       - name: API_KEY
         value: ""
       - name: OPENAI_API_KEY
@@ -318,8 +370,8 @@ components:
     env:
       - name: CART_PORT
         value: "8080"
-      - name: ASPNETCORE_URLS
-        value: http://*:$(CART_PORT)
+      - name: ASPNETCORE_HTTP_PORTS
+        value: $(CART_PORT)
       - name: VALKEY_ADDR
         value: valkey-cart:6379
       - name: FLAGD_HOST
@@ -327,7 +379,9 @@ components:
       - name: FLAGD_PORT
         value: "8013"
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
-        value: http://$(OTEL_COLLECTOR_NAME):4317
+        value: http://$(OTEL_COLLECTOR_NAME):4318
+      - name: OTEL_EXPORTER_OTLP_PROTOCOL
+        value: http/protobuf
       - name: OPAMP_SERVER_ENDPOINT
         value: ws://opamp-server:4320/v1/opamp
       - name: OPAMP_SERVER_TLS_INSECURE_SKIP_VERIFY
@@ -408,6 +462,10 @@ components:
         value: flagd
       - name: FLAGD_PORT
         value: "8013"
+      - name: FLAGD_OFREP_PORT
+        value: "8016"
+      - name: FLAGD_PROTOCOL
+        value: grpc
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
         value: http://$(OTEL_COLLECTOR_NAME):4318
       - name: OTEL_EXPORTER_OTLP_PROTOCOL
@@ -444,7 +502,7 @@ components:
       - name: CURRENCY_PORT
         value: "8080"
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
-        value: http://$(OTEL_COLLECTOR_NAME):4317
+        value: http://$(OTEL_COLLECTOR_NAME):4318
       - name: VERSION
         value: "{{ .Chart.AppVersion }}"
       - name: IPV6_ENABLED
@@ -475,6 +533,10 @@ components:
         value: flagd
       - name: FLAGD_PORT
         value: "8013"
+      - name: FLAGD_OFREP_PORT
+        value: "8016"
+      - name: FLAGD_PROTOCOL
+        value: grpc
       - name: OTEL_RESOURCE_ATTRIBUTES_EXTRA
         value: service.criticality=medium
     resources:
@@ -554,11 +616,13 @@ components:
       - name: OTEL_COLLECTOR_HOST
         value: $(OTEL_COLLECTOR_NAME)
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
-        value: http://$(OTEL_COLLECTOR_NAME):4317
+        value: http://$(OTEL_COLLECTOR_NAME):4318
       - name: WEB_OTEL_SERVICE_NAME
         value: frontend-web
       - name: PUBLIC_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
         value: http://localhost:8080/otlp-http/v1/traces             # This expects users to use `kubectl port-forward ...`
+      - name: PUBLIC_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT
+        value: http://localhost:8080/otlp-http/v1/logs               # This expects users to use `kubectl port-forward ...`
       - name: OTEL_RESOURCE_ATTRIBUTES_EXTRA
         value: service.criticality=critical
     resources:
@@ -688,8 +752,6 @@ components:
     podAnnotations:
       resource.opentelemetry.io/service.namespace: opentelemetry-demo
     env:
-      - name: LOCUST_WEB_HOST
-        value: "0.0.0.0"
       - name: LOCUST_WEB_PORT
         value: "8089"
       - name: LOCUST_USERS
@@ -710,6 +772,8 @@ components:
         value: python
       - name: OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED
         value: "true"
+      - name: IPV6_ENABLED
+        value: "false"
       - name: FLAGD_HOST
         value: flagd
       - name: FLAGD_PORT
@@ -721,7 +785,7 @@ components:
       - name: AGENT_PORT
         value: "8010"
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
-        value: http://$(OTEL_COLLECTOR_NAME):4317
+        value: http://$(OTEL_COLLECTOR_NAME):4318
       - name: OTEL_RESOURCE_ATTRIBUTES_EXTRA
         value: service.criticality=low
     resources:
@@ -772,14 +836,18 @@ components:
         value: flagd
       - name: FLAGD_PORT
         value: "8013"
+      - name: FLAGD_OFREP_PORT
+        value: "8016"
+      - name: FLAGD_PROTOCOL
+        value: grpc
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
-        value: http://$(OTEL_COLLECTOR_NAME):4317
+        value: http://$(OTEL_COLLECTOR_NAME):4318
       - name: IPV6_ENABLED
         value: "false"
       - name: OTEL_RESOURCE_ATTRIBUTES_EXTRA
         value: service.criticality=critical
       - name: OTEL_EXPORTER_OTLP_PROTOCOL
-        value: grpc
+        value: http/protobuf
     resources:
       limits:
         memory: 140Mi
@@ -787,6 +855,10 @@ components:
       runAsUser: 1000
       runAsGroup: 1000
       runAsNonRoot: true
+      readOnlyRootFilesystem: true
+    mountedEmptyDirs:
+      - name: tmp
+        mountPath: /tmp
 
   product-catalog:
     # -- Is this component enabled
@@ -813,48 +885,13 @@ components:
       - name: OTEL_SEMCONV_STABILITY_OPT_IN
         value: database
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
-        value: http://$(OTEL_COLLECTOR_NAME):4317
+        value: http://$(OTEL_COLLECTOR_NAME):4318
       - name: OPAMP_SERVER_ENDPOINT
         value: ws://opamp-server:4320/v1/opamp
       - name: OPAMP_SERVER_TLS_INSECURE_SKIP_VERIFY
         value: "false"
-      - name: OTEL_CONFIG_FILE
-        value: /otel-config.yml
       - name: OTEL_RESOURCE_ATTRIBUTES_EXTRA
         value: service.criticality=high
-    mountedConfigMaps:
-      - name: product-catalog-otel-config
-        mountPath: /otel-config.yml
-        subPath: otel-config.yml
-        data:
-          otel-config.yml: |
-            file_format: "1.0"
-            disabled: false
-            logger_provider:
-              processors:
-                - batch:
-                    exporter:
-                      otlp_grpc:
-                        endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}
-            meter_provider:
-              readers:
-                - periodic:
-                    exporter:
-                      otlp_grpc:
-                        endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}
-                        temporality_preference: ${OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE:-cumulative}
-            tracer_provider:
-              processors:
-                - batch:
-                    exporter:
-                      otlp_grpc:
-                        endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}
-            propagator:
-              composite:
-                - tracecontext:
-                - baggage:
-            resource:
-              attributes_list: ${OTEL_RESOURCE_ATTRIBUTES}
     initContainers:
       - name: wait-for-astronomy-db
         image: busybox:latest
@@ -912,18 +949,14 @@ components:
         value: "8080"
       - name: PRODUCT_CATALOG_ADDR
         value: product-catalog:8080
-      - name: OTEL_PYTHON_LOG_CORRELATION
-        value: "true"
-      - name: PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION
-        value: python
-      - name: OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED
-        value: "true"
       - name: FLAGD_HOST
         value: flagd
       - name: FLAGD_PORT
         value: "8013"
       - name: OTEL_EXPORTER_OTLP_ENDPOINT
-        value: http://$(OTEL_COLLECTOR_NAME):4317
+        value: http://$(OTEL_COLLECTOR_NAME):4318
+      - name: OTEL_EXPERIMENTAL_SDK_TELEMETRY_VERSION
+        value: latest
       - name: OTEL_RESOURCE_ATTRIBUTES_EXTRA
         value: service.criticality=medium
     resources:
@@ -974,7 +1007,7 @@ components:
     enabled: true
     imageOverride:
       repository: "ghcr.io/open-feature/flagd"
-      tag: "v0.16.0"
+      tag: "v0.19.0"
     useDefault:
       env: true
     replicas: 1
@@ -1092,7 +1125,7 @@ components:
       env: false
     imageOverride:
       repository: "postgres"
-      tag: "18.4"
+      tag: "19.0"
     replicas: 1
     command:
       - "docker-entrypoint.sh"
@@ -1145,7 +1178,7 @@ components:
       env: false
     imageOverride:
       repository: "ghcr.io/valkey-io/valkey"
-      tag: "9.0.4-alpine3.23"
+      tag: "9.2.1-alpine3.24"
     replicas: 1
     ports:
       - name: valkey-cart
@@ -1157,6 +1190,20 @@ components:
       io.opentelemetry.discovery.metrics/config: |
         username: valkey
         collection_interval: 10s
+        resource_attributes:
+          server.address:
+            enabled: true
+          server.port:
+            enabled: true
+        metrics:
+          redis.maxmemory:
+            enabled: true
+          redis.role:
+            enabled: true
+          redis.cmd.calls:
+            enabled: true
+          redis.cmd.latency:
+            enabled: true
     resources:
       limits:
         memory: 20Mi
@@ -1219,7 +1266,7 @@ components:
       env: false
     imageOverride:
       repository: "ghcr.io/florianl/firepit"
-      tag: "v0.1.0"
+      tag: "v0.3.0"
     ports:
       - name: otlp-grpc
         value: 4317
@@ -1301,6 +1348,19 @@ opentelemetry-collector:
               scrape_interval: 10s
               static_configs:
                 - targets: ["ad:9465"]
+      # Collects PostgreSQL query sample and top query events. The
+      # PostgreSQL metrics are collected through annotation discovery.
+      postgresql/events:
+        endpoint: astronomy-db:5432
+        username: monitoring_user
+        password: monitoring_password
+        events:
+          db.server.query_sample:
+            enabled: true
+          db.server.top_query:
+            enabled: true
+        tls:
+          insecure: true
     exporters:
       otlp_grpc/jaeger:
         endpoint: jaeger:4317
@@ -1388,6 +1448,20 @@ opentelemetry-collector:
               # Upstream Issue: https://github.com/open-telemetry/opentelemetry-collector/issues/15221
               - set(attributes["otelcol_signal"], attributes["otelcol.signal"]) where attributes["otelcol.signal"] != nil and not IsMap(attributes["otelcol.signal"])
               - delete_key(attributes, "otelcol.signal") where attributes["otelcol_signal"] != nil
+      # The browser instrumentations emit events, which carry an event name and
+      # attributes but no body or severity text. Grafana renders the body as the
+      # log line and reads the level from the severity text, so both are derived
+      # here to keep browser events readable in the logs UI.
+      transform/browser_events:
+        error_mode: ignore
+        log_statements:
+          - context: log
+            statements:
+              - set(body, event_name) where event_name != "" and body == nil
+              - set(severity_text, "DEBUG") where severity_text == "" and severity_number >= 5 and severity_number < 9
+              - set(severity_text, "INFO") where severity_text == "" and severity_number >= 9 and severity_number < 13
+              - set(severity_text, "WARN") where severity_text == "" and severity_number >= 13 and severity_number < 17
+              - set(severity_text, "ERROR") where severity_text == "" and severity_number >= 17
       resource:
         attributes:
         - key: service.instance.id
@@ -1435,7 +1509,8 @@ opentelemetry-collector:
           processors: [memory_limiter, resource_detection, resource]
           exporters: [otlp_http/prometheus, debug]
         logs:
-          processors: [memory_limiter, resource_detection, resource, transform/sanitize_logs]
+          receivers: [otlp, postgresql/events]
+          processors: [memory_limiter, resource_detection, resource, transform/sanitize_logs, transform/browser_events]
           exporters: [opensearch, debug]
         profiles:
           receivers: [otlp]
@@ -1472,7 +1547,7 @@ otel-ebpf-profiler:
   fullnameOverride: otel-ebpf-profiler
   image:
     repository: "otel/opentelemetry-collector-ebpf-profiler"
-    tag: "0.157.0"
+    tag: "0.166.0"
   mode: daemonset
   presets:
     profiling:
@@ -1683,6 +1758,11 @@ prometheus:
         - postgresql.schema.name
         - postgresql.table.name
         - postgresql.index.name
+        # Valkey resource attributes produced by the OTel Collector Redis receiver
+        # and used in dashboards.
+        # See https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/redisreceiver/metadata.yaml
+        - server.address
+        - server.port
     persistentVolume:
       enabled: false
     service:
@@ -1742,7 +1822,7 @@ opensearch:
   clusterName: demo-cluster
   nodeGroup: otel-demo
   singleNode: true
-  opensearchJavaOpts: "-Xms400m -Xmx400m"
+  opensearchJavaOpts: "-Xms400m -Xmx400m -XX:ActiveProcessorCount=2"
   persistence:
     enabled: false
   extraEnvs:
@@ -1752,6 +1832,8 @@ opensearch:
       value: "true"
     - name: "DISABLE_SECURITY_PLUGIN"
       value: "true"
+    - name: "MALLOC_ARENA_MAX"
+      value: "2"
   resources:
     limits:
       memory: 1100Mi
