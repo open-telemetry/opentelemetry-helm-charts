@@ -3,46 +3,63 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: product-catalog-product-catalog-otel-config
+  name: ad-ad-otel-config
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
-    opentelemetry.io/name: product-catalog
+    opentelemetry.io/name: ad
     
-    app.kubernetes.io/version: "3.1.0"
-    app.kubernetes.io/component: product-catalog
-    app.kubernetes.io/name: product-catalog
+    app.kubernetes.io/version: "3.2.0"
+    app.kubernetes.io/component: ad
+    app.kubernetes.io/name: ad
     app.kubernetes.io/part-of: opentelemetry-demo
     app.kubernetes.io/managed-by: Helm
 data:
   otel-config.yml: |
-    file_format: "1.0"
+    file_format: "1.2"
     disabled: false
+    log_level: info
     logger_provider:
       processors:
         - batch:
             exporter:
-              otlp_grpc:
-                endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}
+              otlp_http:
+                endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/logs
     meter_provider:
       readers:
         - periodic:
             exporter:
-              otlp_grpc:
-                endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}
+              otlp_http:
+                endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/metrics
                 temporality_preference: ${OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE:-cumulative}
+                default_histogram_aggregation: ${OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION:-explicit_bucket_histogram}
     tracer_provider:
       processors:
         - batch:
             exporter:
-              otlp_grpc:
-                endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}
+              otlp_http:
+                endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT}/v1/traces
     propagator:
       composite:
         - tracecontext:
         - baggage:
     resource:
       attributes_list: ${OTEL_RESOURCE_ATTRIBUTES}
+      detection/development:
+        detectors:
+          - container:
+          - host:
+          - process:
+          - service:
+    instrumentation/development:
+      java:
+        log4j_appender:
+          mdc_attributes/development:
+            included:
+              - demo.ad.request_type
+              - demo.ad.response_type
+        otel_sdk:
+          internal_telemetry_version: latest
 ---
 # Source: opentelemetry-demo/templates/component.yaml
 apiVersion: v1
@@ -50,11 +67,11 @@ kind: Service
 metadata:
   name: ad
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: ad
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: ad
     app.kubernetes.io/name: ad
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -78,11 +95,11 @@ kind: Service
 metadata:
   name: agent
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: agent
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: agent
     app.kubernetes.io/name: agent
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -103,11 +120,11 @@ kind: Service
 metadata:
   name: astronomy-db
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: astronomy-db
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: astronomy-db
     app.kubernetes.io/name: astronomy-db
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -128,11 +145,11 @@ kind: Service
 metadata:
   name: cart
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: cart
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: cart
     app.kubernetes.io/name: cart
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -153,11 +170,11 @@ kind: Service
 metadata:
   name: chatbot
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: chatbot
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: chatbot
     app.kubernetes.io/name: chatbot
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -178,11 +195,11 @@ kind: Service
 metadata:
   name: checkout
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: checkout
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: checkout
     app.kubernetes.io/name: checkout
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -203,11 +220,11 @@ kind: Service
 metadata:
   name: currency
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: currency
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: currency
     app.kubernetes.io/name: currency
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -228,11 +245,11 @@ kind: Service
 metadata:
   name: email
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: email
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: email
     app.kubernetes.io/name: email
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -253,11 +270,11 @@ kind: Service
 metadata:
   name: flagd
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: flagd
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: flagd
     app.kubernetes.io/name: flagd
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -284,11 +301,11 @@ kind: Service
 metadata:
   name: frontend
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: frontend
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: frontend
     app.kubernetes.io/name: frontend
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -309,11 +326,11 @@ kind: Service
 metadata:
   name: frontend-proxy
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: frontend-proxy
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: frontend-proxy
     app.kubernetes.io/name: frontend-proxy
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -334,11 +351,11 @@ kind: Service
 metadata:
   name: image-provider
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: image-provider
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: image-provider
     app.kubernetes.io/name: image-provider
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -359,11 +376,11 @@ kind: Service
 metadata:
   name: kafka
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: kafka
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: kafka
     app.kubernetes.io/name: kafka
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -387,11 +404,11 @@ kind: Service
 metadata:
   name: load-generator
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: load-generator
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: load-generator
     app.kubernetes.io/name: load-generator
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -412,11 +429,11 @@ kind: Service
 metadata:
   name: mcp
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: mcp
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: mcp
     app.kubernetes.io/name: mcp
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -437,11 +454,11 @@ kind: Service
 metadata:
   name: opamp-server
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: opamp-server
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: opamp-server
     app.kubernetes.io/name: opamp-server
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -465,11 +482,11 @@ kind: Service
 metadata:
   name: payment
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: payment
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: payment
     app.kubernetes.io/name: payment
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -490,11 +507,11 @@ kind: Service
 metadata:
   name: product-catalog
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: product-catalog
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: product-catalog
     app.kubernetes.io/name: product-catalog
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -515,11 +532,11 @@ kind: Service
 metadata:
   name: quote
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: quote
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: quote
     app.kubernetes.io/name: quote
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -540,11 +557,11 @@ kind: Service
 metadata:
   name: recommendation
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: recommendation
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: recommendation
     app.kubernetes.io/name: recommendation
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -565,11 +582,11 @@ kind: Service
 metadata:
   name: shipping
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: shipping
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: shipping
     app.kubernetes.io/name: shipping
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -590,11 +607,11 @@ kind: Service
 metadata:
   name: telemetry-docs
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: telemetry-docs
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: telemetry-docs
     app.kubernetes.io/name: telemetry-docs
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -615,11 +632,11 @@ kind: Service
 metadata:
   name: valkey-cart
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: valkey-cart
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: valkey-cart
     app.kubernetes.io/name: valkey-cart
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -640,11 +657,11 @@ kind: Deployment
 metadata:
   name: accounting
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: accounting
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: accounting
     app.kubernetes.io/name: accounting
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -662,7 +679,7 @@ spec:
         
         opentelemetry.io/name: accounting
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: accounting
         app.kubernetes.io/name: accounting
       annotations:
@@ -671,7 +688,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: accounting
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-accounting'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-accounting'
           imagePullPolicy: IfNotPresent
           env:
             - name: OTEL_SERVICE_NAME
@@ -696,7 +713,7 @@ spec:
             - name: OTEL_DOTNET_AUTO_TRACES_ENTITYFRAMEWORKCORE_INSTRUMENTATION_ENABLED
               value: "false"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 160Mi
@@ -716,11 +733,11 @@ kind: Deployment
 metadata:
   name: ad
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: ad
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: ad
     app.kubernetes.io/name: ad
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -738,7 +755,7 @@ spec:
         
         opentelemetry.io/name: ad
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: ad
         app.kubernetes.io/name: ad
       annotations:
@@ -747,7 +764,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: ad
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-ad'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-ad'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -777,17 +794,21 @@ spec:
               value: "8013"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://$(OTEL_COLLECTOR_NAME):4318
-            - name: OTEL_LOGS_EXPORTER
-              value: otlp
-            - name: OTEL_EXPERIMENTAL_SDK_TELEMETRY_VERSION
-              value: latest
+            - name: OTEL_CONFIG_FILE
+              value: /otel-config.yml
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=medium
+              value: service.version=3.2.0,service.criticality=medium
           resources:
             limits:
               memory: 300Mi
           volumeMounts:
+            - name: ad-otel-config
+              mountPath: /otel-config.yml
+              subPath: otel-config.yml
       volumes:
+        - name: ad-otel-config
+          configMap:
+            name: ad-ad-otel-config
 ---
 # Source: opentelemetry-demo/templates/component.yaml
 apiVersion: apps/v1
@@ -795,11 +816,11 @@ kind: Deployment
 metadata:
   name: agent
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: agent
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: agent
     app.kubernetes.io/name: agent
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -817,7 +838,7 @@ spec:
         
         opentelemetry.io/name: agent
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: agent
         app.kubernetes.io/name: agent
       annotations:
@@ -826,7 +847,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: agent
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-agent'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-agent'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -854,6 +875,10 @@ spec:
               value: flagd
             - name: FLAGD_PORT
               value: "8013"
+            - name: FLAGD_OFREP_PORT
+              value: "8016"
+            - name: FLAGD_PROTOCOL
+              value: grpc
             - name: MCP_ENDPOINT
               value: mcp
             - name: MCP_PORT
@@ -863,7 +888,7 @@ spec:
             - name: LLM_BASE_URL
               value: https://local-llm.com
             - name: LLM_MODEL
-              value: azure/gpt-5.5
+              value: claude-opus-4-7
             - name: API_KEY
               value: ""
             - name: OPENAI_API_KEY
@@ -883,7 +908,7 @@ spec:
             - name: OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED
               value: "true"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 500Mi
@@ -901,11 +926,11 @@ kind: Deployment
 metadata:
   name: astronomy-db
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: astronomy-db
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: astronomy-db
     app.kubernetes.io/name: astronomy-db
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -923,7 +948,7 @@ spec:
         
         opentelemetry.io/name: astronomy-db
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: astronomy-db
         app.kubernetes.io/name: astronomy-db
       annotations:
@@ -956,7 +981,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: astronomy-db
-          image: 'postgres:18.4'
+          image: 'postgres:19.0'
           imagePullPolicy: IfNotPresent
           command:
             - docker-entrypoint.sh
@@ -987,11 +1012,11 @@ kind: Deployment
 metadata:
   name: cart
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: cart
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: cart
     app.kubernetes.io/name: cart
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1009,7 +1034,7 @@ spec:
         
         opentelemetry.io/name: cart
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: cart
         app.kubernetes.io/name: cart
       annotations:
@@ -1018,7 +1043,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: cart
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-cart'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-cart'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -1038,8 +1063,8 @@ spec:
               value: explicit_bucket_histogram
             - name: CART_PORT
               value: "8080"
-            - name: ASPNETCORE_URLS
-              value: http://*:$(CART_PORT)
+            - name: ASPNETCORE_HTTP_PORTS
+              value: $(CART_PORT)
             - name: VALKEY_ADDR
               value: valkey-cart:6379
             - name: FLAGD_HOST
@@ -1047,13 +1072,15 @@ spec:
             - name: FLAGD_PORT
               value: "8013"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://$(OTEL_COLLECTOR_NAME):4317
+              value: http://$(OTEL_COLLECTOR_NAME):4318
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
             - name: OPAMP_SERVER_ENDPOINT
               value: ws://opamp-server:4320/v1/opamp
             - name: OPAMP_SERVER_TLS_INSECURE_SKIP_VERIFY
               value: "false"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=high
+              value: service.version=3.2.0,service.criticality=high
           resources:
             limits:
               memory: 160Mi
@@ -1074,11 +1101,11 @@ kind: Deployment
 metadata:
   name: chatbot
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: chatbot
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: chatbot
     app.kubernetes.io/name: chatbot
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1096,7 +1123,7 @@ spec:
         
         opentelemetry.io/name: chatbot
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: chatbot
         app.kubernetes.io/name: chatbot
       annotations:
@@ -1105,7 +1132,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: chatbot
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-chatbot'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-chatbot'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -1142,7 +1169,7 @@ spec:
             - name: OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED
               value: "true"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 500Mi
@@ -1155,11 +1182,11 @@ kind: Deployment
 metadata:
   name: checkout
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: checkout
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: checkout
     app.kubernetes.io/name: checkout
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1177,7 +1204,7 @@ spec:
         
         opentelemetry.io/name: checkout
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: checkout
         app.kubernetes.io/name: checkout
       annotations:
@@ -1186,7 +1213,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: checkout
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-checkout'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-checkout'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -1226,6 +1253,10 @@ spec:
               value: flagd
             - name: FLAGD_PORT
               value: "8013"
+            - name: FLAGD_OFREP_PORT
+              value: "8016"
+            - name: FLAGD_PROTOCOL
+              value: grpc
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://$(OTEL_COLLECTOR_NAME):4318
             - name: OTEL_EXPORTER_OTLP_PROTOCOL
@@ -1235,7 +1266,7 @@ spec:
             - name: OTEL_GO_X_OBSERVABILITY
               value: "true"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=critical
+              value: service.version=3.2.0,service.criticality=critical
           resources:
             limits:
               memory: 32Mi
@@ -1261,11 +1292,11 @@ kind: Deployment
 metadata:
   name: currency
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: currency
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: currency
     app.kubernetes.io/name: currency
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1283,7 +1314,7 @@ spec:
         
         opentelemetry.io/name: currency
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: currency
         app.kubernetes.io/name: currency
       annotations:
@@ -1292,7 +1323,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: currency
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-currency'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-currency'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -1313,13 +1344,13 @@ spec:
             - name: CURRENCY_PORT
               value: "8080"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://$(OTEL_COLLECTOR_NAME):4317
+              value: http://$(OTEL_COLLECTOR_NAME):4318
             - name: VERSION
-              value: '3.1.0'
+              value: '3.2.0'
             - name: IPV6_ENABLED
               value: "false"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=high
+              value: service.version=3.2.0,service.criticality=high
           resources:
             limits:
               memory: 20Mi
@@ -1332,11 +1363,11 @@ kind: Deployment
 metadata:
   name: email
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: email
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: email
     app.kubernetes.io/name: email
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1354,7 +1385,7 @@ spec:
         
         opentelemetry.io/name: email
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: email
         app.kubernetes.io/name: email
       annotations:
@@ -1363,7 +1394,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: email
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-email'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-email'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -1391,8 +1422,12 @@ spec:
               value: flagd
             - name: FLAGD_PORT
               value: "8013"
+            - name: FLAGD_OFREP_PORT
+              value: "8016"
+            - name: FLAGD_PROTOCOL
+              value: grpc
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=medium
+              value: service.version=3.2.0,service.criticality=medium
           resources:
             limits:
               memory: 100Mi
@@ -1405,11 +1440,11 @@ kind: Deployment
 metadata:
   name: flagd
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: flagd
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: flagd
     app.kubernetes.io/name: flagd
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1427,7 +1462,7 @@ spec:
         
         opentelemetry.io/name: flagd
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: flagd
         app.kubernetes.io/name: flagd
       annotations:
@@ -1436,7 +1471,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: flagd
-          image: 'ghcr.io/open-feature/flagd:v0.16.0'
+          image: 'ghcr.io/open-feature/flagd:v0.19.0'
           imagePullPolicy: IfNotPresent
           command:
             - /flagd-build
@@ -1472,7 +1507,7 @@ spec:
             - name: GOMEMLIMIT
               value: 60MiB
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 75Mi
@@ -1480,7 +1515,7 @@ spec:
             - name: config-rw
               mountPath: /etc/flagd
         - name: flagd-ui
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-flagd-ui'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-flagd-ui'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -1507,7 +1542,7 @@ spec:
             - name: PHX_HOST
               value: localhost
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 250Mi
@@ -1539,11 +1574,11 @@ kind: Deployment
 metadata:
   name: fraud-detection
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: fraud-detection
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: fraud-detection
     app.kubernetes.io/name: fraud-detection
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1561,7 +1596,7 @@ spec:
         
         opentelemetry.io/name: fraud-detection
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: fraud-detection
         app.kubernetes.io/name: fraud-detection
       annotations:
@@ -1570,7 +1605,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: fraud-detection
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-fraud-detection'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-fraud-detection'
           imagePullPolicy: IfNotPresent
           env:
             - name: OTEL_SERVICE_NAME
@@ -1601,7 +1636,7 @@ spec:
             - name: OTEL_EXPERIMENTAL_SDK_TELEMETRY_VERSION
               value: latest
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 300Mi
@@ -1621,11 +1656,11 @@ kind: Deployment
 metadata:
   name: frontend
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: frontend
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: frontend
     app.kubernetes.io/name: frontend
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1643,7 +1678,7 @@ spec:
         
         opentelemetry.io/name: frontend
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: frontend
         app.kubernetes.io/name: frontend
       annotations:
@@ -1652,7 +1687,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: frontend
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-frontend'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-frontend'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -1699,13 +1734,15 @@ spec:
             - name: OTEL_COLLECTOR_HOST
               value: $(OTEL_COLLECTOR_NAME)
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://$(OTEL_COLLECTOR_NAME):4317
+              value: http://$(OTEL_COLLECTOR_NAME):4318
             - name: WEB_OTEL_SERVICE_NAME
               value: frontend-web
             - name: PUBLIC_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
               value: https://otel-demo-collector.example.com/v1/traces
+            - name: PUBLIC_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT
+              value: https://otel-demo-collector.example.com/v1/logs
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=critical
+              value: service.version=3.2.0,service.criticality=critical
           resources:
             limits:
               memory: 250Mi
@@ -1722,11 +1759,11 @@ kind: Deployment
 metadata:
   name: frontend-proxy
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: frontend-proxy
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: frontend-proxy
     app.kubernetes.io/name: frontend-proxy
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1744,7 +1781,7 @@ spec:
         
         opentelemetry.io/name: frontend-proxy
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: frontend-proxy
         app.kubernetes.io/name: frontend-proxy
       annotations:
@@ -1758,7 +1795,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: frontend-proxy
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-frontend-proxy'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-frontend-proxy'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -1833,7 +1870,7 @@ spec:
             - name: LOCUST_WEB_PORT
               value: "8089"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=critical
+              value: service.version=3.2.0,service.criticality=critical
           resources:
             limits:
               memory: 90Mi
@@ -1850,11 +1887,11 @@ kind: Deployment
 metadata:
   name: image-provider
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: image-provider
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: image-provider
     app.kubernetes.io/name: image-provider
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1872,7 +1909,7 @@ spec:
         
         opentelemetry.io/name: image-provider
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: image-provider
         app.kubernetes.io/name: image-provider
       annotations:
@@ -1887,7 +1924,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: image-provider
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-image-provider'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-image-provider'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -1912,7 +1949,7 @@ spec:
             - name: OTEL_COLLECTOR_HOST
               value: $(OTEL_COLLECTOR_NAME)
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 50Mi
@@ -1925,11 +1962,11 @@ kind: Deployment
 metadata:
   name: kafka
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: kafka
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: kafka
     app.kubernetes.io/name: kafka
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -1947,7 +1984,7 @@ spec:
         
         opentelemetry.io/name: kafka
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: kafka
         app.kubernetes.io/name: kafka
       annotations:
@@ -1956,7 +1993,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: kafka
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-kafka'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-kafka'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -1991,7 +2028,7 @@ spec:
             - name: OTEL_EXPERIMENTAL_SDK_TELEMETRY_VERSION
               value: latest
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 700Mi
@@ -2008,11 +2045,11 @@ kind: Deployment
 metadata:
   name: load-generator
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: load-generator
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: load-generator
     app.kubernetes.io/name: load-generator
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -2030,7 +2067,7 @@ spec:
         
         opentelemetry.io/name: load-generator
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: load-generator
         app.kubernetes.io/name: load-generator
       annotations:
@@ -2039,7 +2076,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: load-generator
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-load-generator'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-load-generator'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -2057,8 +2094,6 @@ spec:
               value: cumulative
             - name: OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION
               value: explicit_bucket_histogram
-            - name: LOCUST_WEB_HOST
-              value: 0.0.0.0
             - name: LOCUST_WEB_PORT
               value: "8089"
             - name: LOCUST_USERS
@@ -2079,6 +2114,8 @@ spec:
               value: python
             - name: OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED
               value: "true"
+            - name: IPV6_ENABLED
+              value: "false"
             - name: FLAGD_HOST
               value: flagd
             - name: FLAGD_PORT
@@ -2090,9 +2127,9 @@ spec:
             - name: AGENT_PORT
               value: "8010"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://$(OTEL_COLLECTOR_NAME):4317
+              value: http://$(OTEL_COLLECTOR_NAME):4318
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 1500Mi
@@ -2105,11 +2142,11 @@ kind: Deployment
 metadata:
   name: mcp
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: mcp
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: mcp
     app.kubernetes.io/name: mcp
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -2127,7 +2164,7 @@ spec:
         
         opentelemetry.io/name: mcp
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: mcp
         app.kubernetes.io/name: mcp
       annotations:
@@ -2136,7 +2173,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: mcp
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-mcp'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-mcp'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -2167,7 +2204,7 @@ spec:
             - name: OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED
               value: "true"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 500Mi
@@ -2180,11 +2217,11 @@ kind: Deployment
 metadata:
   name: opamp-server
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: opamp-server
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: opamp-server
     app.kubernetes.io/name: opamp-server
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -2202,7 +2239,7 @@ spec:
         
         opentelemetry.io/name: opamp-server
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: opamp-server
         app.kubernetes.io/name: opamp-server
       annotations:
@@ -2211,7 +2248,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: opamp-server
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-opamp-server'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-opamp-server'
           imagePullPolicy: IfNotPresent
           command:
             - /opamp-server
@@ -2236,11 +2273,11 @@ kind: Deployment
 metadata:
   name: payment
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: payment
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: payment
     app.kubernetes.io/name: payment
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -2258,7 +2295,7 @@ spec:
         
         opentelemetry.io/name: payment
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: payment
         app.kubernetes.io/name: payment
       annotations:
@@ -2267,7 +2304,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: payment
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-payment'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-payment'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -2291,23 +2328,32 @@ spec:
               value: flagd
             - name: FLAGD_PORT
               value: "8013"
+            - name: FLAGD_OFREP_PORT
+              value: "8016"
+            - name: FLAGD_PROTOCOL
+              value: grpc
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://$(OTEL_COLLECTOR_NAME):4317
+              value: http://$(OTEL_COLLECTOR_NAME):4318
             - name: IPV6_ENABLED
               value: "false"
             - name: OTEL_EXPORTER_OTLP_PROTOCOL
-              value: grpc
+              value: http/protobuf
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=critical
+              value: service.version=3.2.0,service.criticality=critical
           resources:
             limits:
               memory: 140Mi
           securityContext:
+            readOnlyRootFilesystem: true
             runAsGroup: 1000
             runAsNonRoot: true
             runAsUser: 1000
           volumeMounts:
+            - name: tmp
+              mountPath: /tmp
       volumes:
+        - name: tmp
+          emptyDir: {}
 ---
 # Source: opentelemetry-demo/templates/component.yaml
 apiVersion: apps/v1
@@ -2315,11 +2361,11 @@ kind: Deployment
 metadata:
   name: product-catalog
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: product-catalog
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: product-catalog
     app.kubernetes.io/name: product-catalog
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -2337,7 +2383,7 @@ spec:
         
         opentelemetry.io/name: product-catalog
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: product-catalog
         app.kubernetes.io/name: product-catalog
       annotations:
@@ -2346,7 +2392,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: product-catalog
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-product-catalog'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-product-catalog'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -2379,24 +2425,19 @@ spec:
             - name: OTEL_SEMCONV_STABILITY_OPT_IN
               value: database
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://$(OTEL_COLLECTOR_NAME):4317
+              value: http://$(OTEL_COLLECTOR_NAME):4318
             - name: OPAMP_SERVER_ENDPOINT
               value: ws://opamp-server:4320/v1/opamp
             - name: OPAMP_SERVER_TLS_INSECURE_SKIP_VERIFY
               value: "false"
-            - name: OTEL_CONFIG_FILE
-              value: /otel-config.yml
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=high
+              value: service.version=3.2.0,service.criticality=high
           resources:
             limits:
               memory: 32Mi
           securityContext:
             readOnlyRootFilesystem: true
           volumeMounts:
-            - name: product-catalog-otel-config
-              mountPath: /otel-config.yml
-              subPath: otel-config.yml
             - name: tmp
               mountPath: /tmp
       initContainers:
@@ -2408,9 +2449,6 @@ spec:
           image: busybox:latest
           name: wait-for-astronomy-db
       volumes:
-        - name: product-catalog-otel-config
-          configMap:
-            name: product-catalog-product-catalog-otel-config
         - name: tmp
           emptyDir: {}
 ---
@@ -2420,11 +2458,11 @@ kind: Deployment
 metadata:
   name: quote
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: quote
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: quote
     app.kubernetes.io/name: quote
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -2442,7 +2480,7 @@ spec:
         
         opentelemetry.io/name: quote
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: quote
         app.kubernetes.io/name: quote
       annotations:
@@ -2451,7 +2489,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: quote
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-quote'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-quote'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -2480,7 +2518,7 @@ spec:
             - name: IPV6_ENABLED
               value: "false"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=low
+              value: service.version=3.2.0,service.criticality=low
           resources:
             limits:
               memory: 40Mi
@@ -2497,11 +2535,11 @@ kind: Deployment
 metadata:
   name: recommendation
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: recommendation
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: recommendation
     app.kubernetes.io/name: recommendation
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -2519,7 +2557,7 @@ spec:
         
         opentelemetry.io/name: recommendation
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: recommendation
         app.kubernetes.io/name: recommendation
       annotations:
@@ -2528,7 +2566,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: recommendation
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-recommendation'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-recommendation'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -2550,20 +2588,16 @@ spec:
               value: "8080"
             - name: PRODUCT_CATALOG_ADDR
               value: product-catalog:8080
-            - name: OTEL_PYTHON_LOG_CORRELATION
-              value: "true"
-            - name: PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION
-              value: python
-            - name: OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED
-              value: "true"
             - name: FLAGD_HOST
               value: flagd
             - name: FLAGD_PORT
               value: "8013"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://$(OTEL_COLLECTOR_NAME):4317
+              value: http://$(OTEL_COLLECTOR_NAME):4318
+            - name: OTEL_EXPERIMENTAL_SDK_TELEMETRY_VERSION
+              value: latest
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=medium
+              value: service.version=3.2.0,service.criticality=medium
           resources:
             limits:
               memory: 500Mi
@@ -2576,11 +2610,11 @@ kind: Deployment
 metadata:
   name: shipping
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: shipping
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: shipping
     app.kubernetes.io/name: shipping
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -2598,7 +2632,7 @@ spec:
         
         opentelemetry.io/name: shipping
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: shipping
         app.kubernetes.io/name: shipping
       annotations:
@@ -2607,7 +2641,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: shipping
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-shipping'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-shipping'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -2640,7 +2674,7 @@ spec:
             - name: IPV6_ENABLED
               value: "false"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0,service.criticality=high
+              value: service.version=3.2.0,service.criticality=high
           resources:
             limits:
               memory: 20Mi
@@ -2666,11 +2700,11 @@ kind: Deployment
 metadata:
   name: telemetry-docs
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: telemetry-docs
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: telemetry-docs
     app.kubernetes.io/name: telemetry-docs
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -2688,7 +2722,7 @@ spec:
         
         opentelemetry.io/name: telemetry-docs
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: telemetry-docs
         app.kubernetes.io/name: telemetry-docs
       annotations:
@@ -2697,7 +2731,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: telemetry-docs
-          image: 'ghcr.io/open-telemetry/demo:3.1.0-telemetry-docs'
+          image: 'ghcr.io/open-telemetry/demo:3.2.0-telemetry-docs'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -2722,7 +2756,7 @@ spec:
             - name: OTEL_COLLECTOR_PORT_GRPC
               value: "4317"
             - name: OTEL_RESOURCE_ATTRIBUTES
-              value: service.version=3.1.0
+              value: service.version=3.2.0
           resources:
             limits:
               memory: 100Mi
@@ -2739,11 +2773,11 @@ kind: Deployment
 metadata:
   name: valkey-cart
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: valkey-cart
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: valkey-cart
     app.kubernetes.io/name: valkey-cart
     app.kubernetes.io/part-of: opentelemetry-demo
@@ -2761,13 +2795,27 @@ spec:
         
         opentelemetry.io/name: valkey-cart
         
-        app.kubernetes.io/version: "3.1.0"
+        app.kubernetes.io/version: "3.2.0"
         app.kubernetes.io/component: valkey-cart
         app.kubernetes.io/name: valkey-cart
       annotations:
         io.opentelemetry.discovery.metrics/config: |
           username: valkey
           collection_interval: 10s
+          resource_attributes:
+            server.address:
+              enabled: true
+            server.port:
+              enabled: true
+          metrics:
+            redis.maxmemory:
+              enabled: true
+            redis.role:
+              enabled: true
+            redis.cmd.calls:
+              enabled: true
+            redis.cmd.latency:
+              enabled: true
         io.opentelemetry.discovery.metrics/enabled: "true"
         io.opentelemetry.discovery.metrics/scraper: redis
         resource.opentelemetry.io/service.namespace: opentelemetry-demo
@@ -2775,7 +2823,7 @@ spec:
       serviceAccountName: example
       containers:
         - name: valkey-cart
-          image: 'ghcr.io/valkey-io/valkey:9.0.4-alpine3.23'
+          image: 'ghcr.io/valkey-io/valkey:9.2.1-alpine3.24'
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -2799,11 +2847,11 @@ kind: Ingress
 metadata:
   name: frontend-proxy
   labels:
-    helm.sh/chart: opentelemetry-demo-0.42.7
+    helm.sh/chart: opentelemetry-demo-0.43.0
     
     opentelemetry.io/name: frontend-proxy
     
-    app.kubernetes.io/version: "3.1.0"
+    app.kubernetes.io/version: "3.2.0"
     app.kubernetes.io/component: frontend-proxy
     app.kubernetes.io/name: frontend-proxy
     app.kubernetes.io/part-of: opentelemetry-demo
