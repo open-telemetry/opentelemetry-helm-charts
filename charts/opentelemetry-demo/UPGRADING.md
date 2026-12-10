@@ -6,6 +6,88 @@
 > release and then install the new version.
 
 
+## To 0.43
+
+This release follows the OpenTelemetry Demo application's `3.2.0` release. Given
+the note above, this is a full reinstall, but the following changes are worth
+knowing about since they affect any custom `values.yaml` overrides you
+maintain.
+
+### OTLP/HTTP is now the default export protocol
+
+All demo services now export to the collector's OTLP/HTTP port (`4318`). The
+`OTEL_EXPORTER_OTLP_ENDPOINT` of `cart`, `currency`, `frontend`,
+`load-generator`, `payment`, `product-catalog` and `recommendation` moved from
+`4317` to `4318`. `cart` and `payment` now set `OTEL_EXPORTER_OTLP_PROTOCOL`
+to `http/protobuf`. If you override these endpoints to point at your own
+backend, make sure it accepts OTLP/HTTP.
+
+### Frontend browser logs endpoint
+
+The frontend now uses the OpenTelemetry browser SDK and also exports browser
+events as logs. Set `PUBLIC_OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` alongside
+`PUBLIC_OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` if you expose the collector
+publicly (see the `public-hosted-ingress` example). The collector logs pipeline
+gains a `transform/browser_events` processor that derives a body and a severity
+text for these events.
+
+### Component changes
+
+* `ad`: configures the Java agent with a declarative configuration file
+  mounted from the new `ad-otel-config` ConfigMap (`OTEL_CONFIG_FILE`).
+  `OTEL_LOGS_EXPORTER` and `OTEL_EXPERIMENTAL_SDK_TELEMETRY_VERSION` were
+  removed.
+* `product-catalog`: configures the SDK in code again. The
+  `product-catalog-otel-config` ConfigMap and `OTEL_CONFIG_FILE` were removed.
+* `recommendation`: rewritten in Java with Spring Boot. The Python-specific
+  variables (`OTEL_PYTHON_LOG_CORRELATION`,
+  `OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED`,
+  `PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION`) were removed and
+  `OTEL_EXPERIMENTAL_SDK_TELEMETRY_VERSION` was added.
+* `cart`: `ASPNETCORE_URLS` was replaced with `ASPNETCORE_HTTP_PORTS`.
+* `load-generator`: `LOCUST_WEB_HOST` was removed. The image now binds the
+  Locust web UI to `0.0.0.0`, or to `::` when `IPV6_ENABLED` is `true`.
+* `payment`: runs with a read-only root filesystem and an `emptyDir` mounted
+  at `/tmp`.
+* `agent`, `checkout`, `email` and `payment`: new `FLAGD_PROTOCOL` (`grpc` or
+  `ofrep`) and `FLAGD_OFREP_PORT` variables.
+* `agent`: `LLM_MODEL` now defaults to `claude-opus-4-7`.
+
+### Collector, Prometheus and Grafana
+
+* The Valkey `redis` discovery configuration enables the `redis.maxmemory`,
+  `redis.role`, `redis.cmd.calls` and `redis.cmd.latency` metrics and the
+  `server.address` and `server.port` resource attributes. Prometheus promotes
+  both attributes, and a new Valkey dashboard uses them.
+* A new `postgresql/events` receiver in the logs pipeline collects PostgreSQL
+  query sample and top query events, shown in the PostgreSQL dashboard. The
+  `postgresql/init.sql` script grants `monitoring_user` the read access it
+  needs.
+* New Grafana dashboards: `valkey-dashboard` and `agent-services`.
+
+The demo's Valkey server log collection (`file_log/valkey`) is not ported,
+as it relies on a volume shared between Valkey and the collector.
+
+### flagd feature flags
+
+`cartMetricCardinalityOverflow`, `kafkaConsumerDead`, `valkeyMemoryPressure`
+and `webInteractionSlowdown` were added, and the `kafkaQueueProblems` variants
+are now per-record consumer delays (`1sec`, `3sec`, `5sec`). See
+`flagd/demo.flagd.json` for the current set.
+
+### Image and dependency chart updates
+
+Images: flagd `v0.19.0`, PostgreSQL `19.0`, Valkey `9.2.1-alpine3.24`,
+firepit `v0.3.0` and the eBPF profiler collector `0.166.0`. OpenSearch now runs
+with `-XX:ActiveProcessorCount=2` and `MALLOC_ARENA_MAX=2` to reduce its native
+memory use.
+
+The dependency subcharts were updated to their latest releases:
+opentelemetry-collector `0.173.1` -> `0.184.3`, jaeger `4.13.1` -> `4.21.0`,
+prometheus `29.30.2` -> `31.1.0`, grafana `13.2.5` -> `15.0.0` and
+opensearch `3.8.0` -> `3.11.0`. Prometheus and Grafana are major version
+bumps. See their upgrade notes if you override their values.
+
 ## To 0.42
 
 This release follows the OpenTelemetry Demo application's `3.1.0` release. Given
