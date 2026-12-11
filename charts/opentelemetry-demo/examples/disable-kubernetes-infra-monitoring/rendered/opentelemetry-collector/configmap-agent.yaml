@@ -179,6 +179,45 @@ data:
           statements:
           - set_semconv_span_name("1.43.0", "original_span_name")
     receivers:
+      file_log/valkey:
+        include:
+        - /var/log/pods/*_valkey-cart-*/valkey-cart/*.log
+        include_file_path: true
+        operators:
+        - type: container
+        - on_error: send_quiet
+          regex: ^\d+:[A-Z] (?P<timestamp>\d{2} \w{3} \d{4} \d{2}:\d{2}:\d{2}\.\d{3})
+            (?P<level>[.*#-]) (?P<message>.*)$
+          severity:
+            mapping:
+              debug:
+              - .
+              debug2:
+              - '-'
+              info:
+              - '*'
+              warn:
+              - '#'
+            overwrite_text: true
+            parse_from: attributes.level
+          timestamp:
+            layout: '%d %b %Y %H:%M:%S.%L'
+            location: UTC
+            parse_from: attributes.timestamp
+          type: regex_parser
+        - from: attributes.message
+          on_error: send_quiet
+          to: body
+          type: move
+        - field: attributes.timestamp
+          on_error: send_quiet
+          type: remove
+        - field: attributes.level
+          on_error: send_quiet
+          type: remove
+        resource:
+          service.name: valkey-cart
+        start_at: end
       jaeger:
         protocols:
           grpc:
@@ -263,6 +302,7 @@ data:
           receivers:
           - otlp
           - postgresql/events
+          - file_log/valkey
         metrics:
           exporters:
           - otlp_http/prometheus

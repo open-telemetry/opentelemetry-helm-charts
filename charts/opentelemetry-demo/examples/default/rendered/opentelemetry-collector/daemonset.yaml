@@ -25,7 +25,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 20321be157450d61397d894c18cf11b35e988c868ed4ec405d8a567f53a5f9a3
+        checksum/config: 050a3a597f8795db38f09bc21b1875249ca9a3243372c27fe889d0dea1812269
         
       labels:
         app.kubernetes.io/name: opentelemetry-collector
@@ -133,6 +133,9 @@ spec:
               mountPath: /hostfs
               readOnly: true
               mountPropagation: HostToContainer
+            - mountPath: /var/log/pods
+              name: varlogpods
+              readOnly: true
       terminationGracePeriodSeconds: 30
       volumes:
         - name: opentelemetry-collector-configmap
@@ -144,5 +147,8 @@ spec:
         - name: hostfs
           hostPath:
             path: /
+        - hostPath:
+            path: /var/log/pods
+          name: varlogpods
       hostNetwork: false
       hostPID: false

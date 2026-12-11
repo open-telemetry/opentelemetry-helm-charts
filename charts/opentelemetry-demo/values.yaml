@@ -206,7 +206,7 @@ components:
         value: service.criticality=low
     resources:
       limits:
-        memory: 160Mi
+        memory: 250Mi
     initContainers:
       - name: wait-for-kafka
         image: busybox:latest
@@ -1310,6 +1310,14 @@ opentelemetry-collector:
   resources:
     limits:
       memory: 400Mi
+  extraVolumes:
+    - name: varlogpods
+      hostPath:
+        path: /var/log/pods
+  extraVolumeMounts:
+    - name: varlogpods
+      mountPath: /var/log/pods
+      readOnly: true
   service:
     enabled: true
   ports:
@@ -1361,6 +1369,44 @@ opentelemetry-collector:
             enabled: true
         tls:
           insecure: true
+      # Collects the Valkey server log from the valkey-cart pod's stdout.
+      file_log/valkey:
+        include:
+          - /var/log/pods/*_valkey-cart-*/valkey-cart/*.log
+        start_at: end
+        include_file_path: true
+        resource:
+          service.name: valkey-cart
+        operators:
+          - type: container
+          # Matches Valkey log lines such as
+          # "1:M 25 Nov 2026 17:42:22.123 # WARNING: ..." and captures the timestamp,
+          # the level marker (. debug, - verbose, * notice, # warning) and the message.
+          - type: regex_parser
+            regex: '^\d+:[A-Z] (?P<timestamp>\d{2} \w{3} \d{4} \d{2}:\d{2}:\d{2}\.\d{3}) (?P<level>[.*#-]) (?P<message>.*)$'
+            timestamp:
+              parse_from: attributes.timestamp
+              layout: '%d %b %Y %H:%M:%S.%L'
+              location: UTC
+            severity:
+              parse_from: attributes.level
+              overwrite_text: true
+              mapping:
+                debug: ["."]
+                debug2: ["-"]
+                info: ["*"]
+                warn: ["#"]
+            on_error: send_quiet
+          - type: move
+            from: attributes.message
+            to: body
+            on_error: send_quiet
+          - type: remove
+            field: attributes.timestamp
+            on_error: send_quiet
+          - type: remove
+            field: attributes.level
+            on_error: send_quiet
     exporters:
       otlp_grpc/jaeger:
         endpoint: jaeger:4317
@@ -1509,7 +1555,7 @@ opentelemetry-collector:
           processors: [memory_limiter, resource_detection, resource]
           exporters: [otlp_http/prometheus, debug]
         logs:
-          receivers: [otlp, postgresql/events]
+          receivers: [otlp, postgresql/events, file_log/valkey]
           processors: [memory_limiter, resource_detection, resource, transform/sanitize_logs, transform/browser_events]
           exporters: [opensearch, debug]
         profiles:
