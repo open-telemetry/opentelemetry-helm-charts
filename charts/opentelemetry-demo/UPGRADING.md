@@ -6,6 +6,19 @@
 > release and then install the new version.
 
 
+## To 0.43.1
+
+* The collector now collects the Valkey server log from the `valkey-cart`
+  pod's stdout with a `file_log/valkey` receiver, which fills the Valkey
+  dashboard's server log panels. The collector daemonset mounts
+  `/var/log/pods` from the host read-only for this. The receiver starts at the
+  end of the file, so lines written before the collector starts are skipped.
+* `accounting`'s memory limit was raised from `160Mi` to `250Mi`, matching the
+  demo.
+* The Demo dashboard's recommendations panel now queries
+  `demo_recommendation_requests_total`, the metric emitted by the Java
+  `recommendation` service.
+
 ## To 0.43
 
 This release follows the OpenTelemetry Demo application's `3.2.0` release. Given
