@@ -4,6 +4,30 @@ These upgrade guidelines only contain instructions for version upgrades which re
 If the version you want to upgrade to is not listed here, then there is nothing to do for you.
 Just upgrade and enjoy.
 
+## 0.184.3 to 0.185.0
+
+Collector `0.167.0` removes the `jaeger` and `zipkin` receivers from the core distribution. If you upgrade the core image to `0.167.0`, the chart's default configuration will no longer work.
+
+If you need these receivers, use the [k8s distribution](README.md#install-chart). Otherwise, for the default trace pipeline, remove them:
+
+```yaml
+config:
+  receivers:
+    jaeger: null
+    zipkin: null
+  service:
+    pipelines:
+      traces:
+        receivers:
+          - otlp
+```
+
+If you use additional trace receivers, keep them in the list. When using the chart as a subchart, `null` may not remove the defaults; see `alternateConfig` in [values.yaml](values.yaml).
+
+The Jaeger and Zipkin ports are still enabled by default. To remove their entries from the Service and Pod specs, set `ports.jaeger-compact.enabled`, `ports.jaeger-thrift.enabled`, `ports.jaeger-grpc.enabled` and `ports.zipkin.enabled` to `false`.
+
+The `zipkin` exporter and the `attributes`, `resource`, and `span` processors were also removed from the core distribution. See the [Collector 0.167.0 release notes](https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.167.0) for details.
+
 ## 0.182.0 to 0.183.0
 
 The `rewriteDeprecatedComponentNames` flag now also handles renaming the `kubeletstats` receiver to `kubelet_stats`. The `kubeletstats` receiver was renamed to `kubelet_stats` in OpenTelemetry Collector Contrib v0.152.0, and `kubeletstats` remains as a deprecated alias that logs a warning at runtime. The flag is enabled by default, and the `presets.kubeletMetrics` receiver — and any `kubeletstats` receiver you define in `config.receivers` — is automatically rewritten to `kubelet_stats` in the generated config.
