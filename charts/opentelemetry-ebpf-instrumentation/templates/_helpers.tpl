@@ -408,3 +408,55 @@ An empty config defaults to v2. Non-empty config without the v2 marker is v1.
 {{- toYaml (dict "isV2" $isV2 "networkEnabled" $networkEnabled "prometheusPort" $prometheusPort "prometheusPath" $prometheusPath "internalMetricsPort" $internalMetricsPort "internalMetricsPath" $internalMetricsPath "profilePort" $profilePort) -}}
 {{- end -}}
 {{- end }}
+{{/* Build the internal ServiceMonitor endpoint when applicable. */}}
+{{- define "obi.serviceMonitor.internalEndpoint" -}}
+{{- $configMeta := .configMeta -}}
+{{- $metricsPort := .metricsPort -}}
+{{- $internalMetricsPort := .internalMetricsPort -}}
+{{- $metricsEndpoint := .metricsEndpoint -}}
+{{- with .root -}}
+    {{- if $internalMetricsPort }}
+    {{- $samePort := and $metricsPort (eq (toString $metricsPort) (toString $internalMetricsPort)) }}
+    {{- $internalPortName := .Values.service.internalMetrics.portName }}
+    {{- if $samePort }}
+    {{- $internalPortName = .Values.service.portName }}
+    {{- end }}
+
+    {{- $internalSettings := .Values.serviceMonitor.internalMetrics.endpoint | default dict }}
+    {{- $internalEndpoint := mergeOverwrite (dict "port" $internalPortName "path" ($configMeta.internalMetricsPath | default "/internal/metrics") "scheme" "http") (deepCopy $internalSettings) }}
+
+    {{- $pathEnv := "OTEL_EBPF_INTERNAL_METRICS_PROMETHEUS_PATH" }}
+    {{- $envPath := get (.Values.env | default dict) $pathEnv | default "" }}
+    {{- $pathFromValueFrom := hasKey (.Values.envValueFrom | default dict) $pathEnv }}
+    {{- $pathOverride := hasKey $internalSettings "path" }}
+    {{- if and $samePort (not $configMeta.isV2) (not $pathOverride) (not $pathFromValueFrom) $envPath }}
+    {{- $_ := set $internalEndpoint "path" $envPath }}
+    {{- end }}
+
+    {{- $managedConfig := and .Values.config.create (eq .Values.config.name "") }}
+    {{- $pathKnown := or $pathOverride (and $managedConfig (or $configMeta.isV2 (not $pathFromValueFrom))) }}
+    {{- if and $samePort $managedConfig (not $configMeta.isV2) (not $pathOverride) (not $envPath) }}
+      {{- $effectiveConfig := include "obi.configData" . | fromYaml }}
+      {{- $internalConfig := get $effectiveConfig "internal_metrics" | default dict }}
+      {{- $internalPrometheus := get $internalConfig "prometheus" | default dict }}
+      {{- if not (hasKey $internalPrometheus "path") }}
+        {{- $pathKnown = false }}
+      {{- end }}
+    {{- end }}
+    {{- $metricsPath := get $metricsEndpoint "path" | default "/metrics" | toString }}
+    {{- $internalPath := get $internalEndpoint "path" | default "/metrics" | toString }}
+    {{- if or (contains "${" $internalPath) (and (not $configMeta.isV2) (not $pathOverride) (contains "$(" ($envPath | toString))) }}
+    {{- $pathKnown = false }}
+    {{- end }}
+
+    {{- if or (not $samePort) (and $pathKnown (ne $metricsPath $internalPath)) }}
+    {{- if $samePort }}
+    {{- $existingRelabelings := get $internalEndpoint "relabelings" | default list }}
+    {{- $pathRelabeling := dict "action" "replace" "sourceLabels" (list "__metrics_path__") "targetLabel" "metrics_path" }}
+    {{- $_ := set $internalEndpoint "relabelings" (append $existingRelabelings $pathRelabeling) }}
+    {{- end }}
+    {{- toYaml $internalEndpoint -}}
+    {{- end }}
+    {{- end }}
+{{- end -}}
+{{- end }}
