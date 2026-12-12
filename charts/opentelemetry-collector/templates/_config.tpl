@@ -910,7 +910,7 @@ gcp:
       {{- range $old, $new := $detectorRenames }}
         {{- $legacyActive := and (has $old $listed) (not (has $new $listed)) }}
         {{- if and (not $legacyActive) (hasKey $proc $old) }}
-          {{- if and (not (hasKey $proc $new)) (not (has $new $listed)) }}
+          {{- if and (not (hasKey $proc $new)) (or (not (has $new $listed)) (has $old $listed)) }}
             {{- $_ := set $proc $new (index $proc $old) }}
           {{- end }}
           {{- $_ := unset $proc $old }}
