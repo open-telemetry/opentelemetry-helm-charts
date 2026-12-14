@@ -74,7 +74,7 @@ See [CONTRIBUTING.md](https://github.com/open-telemetry/opentelemetry-helm-chart
 
 ### Maintainers
 
-- [Dmitrii Anoshin](https://github.com/dmitryax), Splunk
+- [Dmitry Anoshin](https://github.com/dmitryax), ResolveAI
 - [Jacob Aronoff](https://github.com/jaronoff97), Cribl
 - [Tyler Helmuth](https://github.com/TylerHelmuth), Grafana Labs
 
