@@ -93,7 +93,7 @@ priorityClassName: ""
 ## ref: http://kubernetes.io/docs/user-guide/services/
 ##
 service:
-  # -- whether to create a service for metrics
+  # -- Whether to create a Service for metrics. The Service is omitted when neither an application nor an internal metrics target port is configured.
   enabled: false
   # -- type of the service
   type: ClusterIP
@@ -197,10 +197,9 @@ config:
   skipConfigMapCheck: false
   # -- set to true to create a ConfigMap from the effective OBI configuration
   create: true
-  ## -- Provide the name of the external configmap containing the Opentelemetry eBPF Instrumentation configuration.
-  ## To create configmap from configuration file, user can use the below command. Note: The name 'ebpf-instrument-config.yaml' is important.
-  ## `kubectl create cm --from-file=ebpf-instrument-config.yaml=<name-of-config-file> -n <namespace>`
-  ## If empty, the chart-managed ConfigMap is used.
+  # -- Name of an existing ConfigMap containing the OBI configuration.
+  # Leave empty to use the chart-managed ConfigMap.
+  # The ConfigMap must contain the key `ebpf-instrument-config.yml`.
   name: ""
   # -- OpenTelemetry eBPF Instrumentation configuration overrides.
   # An empty map uses the chart's Config v2 defaults. Config v2 is detected by

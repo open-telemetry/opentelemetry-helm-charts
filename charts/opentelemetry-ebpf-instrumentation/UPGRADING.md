@@ -4,7 +4,7 @@ These upgrade guidelines only contain instructions for version upgrades which re
 If the version you want to upgrade to is not listed here, then there is nothing to do for you.
 Just upgrade and enjoy.
 
-## 0.16.4 to 0.17.0
+## 0.16.7 to 0.17.0
 
 The Kubernetes metadata cache Deployment and Service are now named
 `<fullname>-k8s-cache` by default instead of the fixed

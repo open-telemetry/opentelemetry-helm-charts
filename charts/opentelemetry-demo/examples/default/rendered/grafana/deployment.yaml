@@ -6,10 +6,10 @@ metadata:
   name: grafana
   namespace: default
   labels:
-    helm.sh/chart: grafana-13.2.5
+    helm.sh/chart: grafana-15.0.0
     app.kubernetes.io/name: grafana
     app.kubernetes.io/instance: example
-    app.kubernetes.io/version: "13.2.2"
+    app.kubernetes.io/version: "13.4.0"
 spec:
   replicas: 1
   revisionHistoryLimit: 10
@@ -22,13 +22,13 @@ spec:
   template:
     metadata:
       labels:
-        helm.sh/chart: grafana-13.2.5
         app.kubernetes.io/name: grafana
         app.kubernetes.io/instance: example
-        app.kubernetes.io/version: "13.2.2"
+        app.kubernetes.io/version: "13.4.0"
       annotations:
         checksum/config: 1a5c149221dd8212bb00ff4a226168f5102ea25b56f2fd8be1634a3625e3116d
         checksum/sc-dashboard-provider-config: e70bf6a851099d385178a76de9757bb0bef8299da6d8443602590e44f05fdf24
+        checksum/sidecar-reload: dd16d64b2c3bb7ab82a8539aaf5ccb4a89bfc9349d5fe18ba5ef0cc86c837c50
         checksum/secret: bed677784356b2af7fb0d87455db21f077853059b594101a4f6532bfbd962a7f
         kubectl.kubernetes.io/default-container: grafana
     spec:
@@ -44,7 +44,7 @@ spec:
       enableServiceLinks: true
       containers:
         - name: grafana-sc-alerts
-          image: "quay.io/kiwigrid/k8s-sidecar:2.11.2"
+          image: "quay.io/kiwigrid/k8s-sidecar:2.14.3"
           imagePullPolicy: IfNotPresent
           env:
             - name: METHOD
@@ -55,20 +55,22 @@ spec:
               value: "/etc/grafana/provisioning/alerting"
             - name: RESOURCE
               value: "both"
-            - name: REQ_USERNAME
+            - name: SCRIPT
+              value: /opt/sidecar-reload/sidecar-reload.py
+            - name: RELOAD_URL
+              value: "http://localhost:3000/api/admin/provisioning/alerting/reload"
+            - name: RELOAD_METHOD
+              value: POST
+            - name: GRAFANA_API_USERNAME
               valueFrom:
                 secretKeyRef:
                   name: grafana
                   key: admin-user
-            - name: REQ_PASSWORD
+            - name: GRAFANA_API_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: grafana
                   key: admin-password
-            - name: REQ_URL
-              value: http://localhost:3000/api/admin/provisioning/alerting/reload
-            - name: REQ_METHOD
-              value: POST
           resources:
             limits:
               cpu: 150m
@@ -78,13 +80,17 @@ spec:
             capabilities:
               drop:
               - ALL
+            readOnlyRootFilesystem: true
             seccompProfile:
               type: RuntimeDefault
           volumeMounts:
+            - name: sc-reload-script
+              mountPath: /opt/sidecar-reload
+              readOnly: true
             - name: sc-alerts-volume
               mountPath: "/etc/grafana/provisioning/alerting"
         - name: grafana-sc-dashboard
-          image: "quay.io/kiwigrid/k8s-sidecar:2.11.2"
+          image: "quay.io/kiwigrid/k8s-sidecar:2.14.3"
           imagePullPolicy: IfNotPresent
           env:
             - name: METHOD
@@ -95,20 +101,22 @@ spec:
               value: "/tmp/dashboards"
             - name: RESOURCE
               value: "both"
-            - name: REQ_USERNAME
+            - name: SCRIPT
+              value: /opt/sidecar-reload/sidecar-reload.py
+            - name: RELOAD_URL
+              value: "http://localhost:3000/api/admin/provisioning/dashboards/reload"
+            - name: RELOAD_METHOD
+              value: POST
+            - name: GRAFANA_API_USERNAME
               valueFrom:
                 secretKeyRef:
                   name: grafana
                   key: admin-user
-            - name: REQ_PASSWORD
+            - name: GRAFANA_API_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: grafana
                   key: admin-password
-            - name: REQ_URL
-              value: http://localhost:3000/api/admin/provisioning/dashboards/reload
-            - name: REQ_METHOD
-              value: POST
           resources:
             limits:
               cpu: 150m
@@ -118,13 +126,17 @@ spec:
             capabilities:
               drop:
               - ALL
+            readOnlyRootFilesystem: true
             seccompProfile:
               type: RuntimeDefault
           volumeMounts:
+            - name: sc-reload-script
+              mountPath: /opt/sidecar-reload
+              readOnly: true
             - name: sc-dashboard-volume
               mountPath: "/tmp/dashboards"
         - name: grafana-sc-datasources
-          image: "quay.io/kiwigrid/k8s-sidecar:2.11.2"
+          image: "quay.io/kiwigrid/k8s-sidecar:2.14.3"
           imagePullPolicy: IfNotPresent
           env:
             - name: METHOD
@@ -135,20 +147,22 @@ spec:
               value: "/etc/grafana/provisioning/datasources"
             - name: RESOURCE
               value: "both"
-            - name: REQ_USERNAME
+            - name: SCRIPT
+              value: /opt/sidecar-reload/sidecar-reload.py
+            - name: RELOAD_URL
+              value: "http://localhost:3000/api/admin/provisioning/datasources/reload"
+            - name: RELOAD_METHOD
+              value: POST
+            - name: GRAFANA_API_USERNAME
               valueFrom:
                 secretKeyRef:
                   name: grafana
                   key: admin-user
-            - name: REQ_PASSWORD
+            - name: GRAFANA_API_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: grafana
                   key: admin-password
-            - name: REQ_URL
-              value: http://localhost:3000/api/admin/provisioning/datasources/reload
-            - name: REQ_METHOD
-              value: POST
           resources:
             limits:
               cpu: 150m
@@ -158,13 +172,17 @@ spec:
             capabilities:
               drop:
               - ALL
+            readOnlyRootFilesystem: true
             seccompProfile:
               type: RuntimeDefault
           volumeMounts:
+            - name: sc-reload-script
+              mountPath: /opt/sidecar-reload
+              readOnly: true
             - name: sc-datasources-volume
               mountPath: "/etc/grafana/provisioning/datasources"
         - name: grafana
-          image: "docker.io/grafana/grafana:13.2.2-distroless"
+          image: "docker.io/grafana/grafana:13.4.0-distroless"
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -242,7 +260,7 @@ spec:
           livenessProbe:
             failureThreshold: 10
             httpGet:
-              path: /api/health
+              path: /healthz
               port: grafana
             initialDelaySeconds: 60
             timeoutSeconds: 30
@@ -272,3 +290,7 @@ spec:
             name: grafana-config-dashboards
         - name: sc-datasources-volume
           emptyDir: {}
+        - name: sc-reload-script
+          configMap:
+            name: grafana-sidecar-reload
+            defaultMode: 0555
