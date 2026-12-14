@@ -6,10 +6,10 @@ metadata:
   name: otel-collector-agent
   namespace: default
   labels:
-    helm.sh/chart: opentelemetry-collector-0.173.1
+    helm.sh/chart: opentelemetry-collector-0.184.3
     app.kubernetes.io/name: opentelemetry-collector
     app.kubernetes.io/instance: example
-    app.kubernetes.io/version: "0.160.0"
+    app.kubernetes.io/version: "0.166.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/part-of: opentelemetry-collector
     app.kubernetes.io/component: agent-collector
@@ -25,7 +25,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: f3c836566b5b0cceb9e3049a79c78aa9d59bc0cb6ff78649841356ca2f2e04ae
+        checksum/config: 799d169bb3721633272cbb694b7092e6d27513ca92af580783359dfc158ecc05
         
       labels:
         app.kubernetes.io/name: opentelemetry-collector
@@ -45,7 +45,7 @@ spec:
             - --feature-gates=service.profilesSupport
           securityContext:
             {}
-          image: "otel/opentelemetry-collector-contrib:0.160.0"
+          image: "otel/opentelemetry-collector-contrib:0.166.0"
           imagePullPolicy: IfNotPresent
           ports:
             
@@ -133,6 +133,9 @@ spec:
               mountPath: /hostfs
               readOnly: true
               mountPropagation: HostToContainer
+            - mountPath: /var/log/pods
+              name: varlogpods
+              readOnly: true
       terminationGracePeriodSeconds: 30
       volumes:
         - name: opentelemetry-collector-configmap
@@ -144,5 +147,8 @@ spec:
         - name: hostfs
           hostPath:
             path: /
+        - hostPath:
+            path: /var/log/pods
+          name: varlogpods
       hostNetwork: false
       hostPID: false

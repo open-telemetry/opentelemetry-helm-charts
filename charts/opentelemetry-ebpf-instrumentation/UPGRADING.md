@@ -4,7 +4,7 @@ These upgrade guidelines only contain instructions for version upgrades which re
 If the version you want to upgrade to is not listed here, then there is nothing to do for you.
 Just upgrade and enjoy.
 
-## 0.16.4 to 0.17.0
+## 0.16.7 to 0.17.0
 
 Custom `podLabels` are no longer part of the DaemonSet and Service selectors,
 so changing them updates the Pods instead of failing with
