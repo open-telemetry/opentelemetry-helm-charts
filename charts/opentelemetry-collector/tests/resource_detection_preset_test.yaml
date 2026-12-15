@@ -1,0 +1,79 @@
+suite: resource detection preset pipeline wiring
+templates:
+  - templates/configmap-agent.yaml
+tests:
+  - it: with rewrite disabled, still prepends resourcedetection/env when traces already has resource_detection/env
+    set:
+      mode: daemonset
+      image:
+        repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      command:
+        name: otelcol-k8s
+      rewriteDeprecatedComponentNames: false
+      presets:
+        resourceDetection:
+          enabled: true
+      config:
+        service:
+          pipelines:
+            traces:
+              processors:
+                - memory_limiter
+                - resource_detection/env
+                - batch
+    asserts:
+      - matchRegex:
+          path: data.relay
+          pattern: "(?s)traces:.*?processors:\\n\\s+- resourcedetection/env\\n\\s+- memory_limiter\\n\\s+- resource_detection/env\\n\\s+- batch"
+      - matchRegex:
+          path: data.relay
+          pattern: "(?s)processors:.*?resourcedetection/env:"
+
+  - it: with rewrite enabled, keeps memory_limiter first when traces already has resourcedetection/env
+    set:
+      mode: daemonset
+      image:
+        repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      command:
+        name: otelcol-k8s
+      presets:
+        resourceDetection:
+          enabled: true
+      config:
+        service:
+          pipelines:
+            traces:
+              processors:
+                - memory_limiter
+                - resourcedetection/env
+                - batch
+    asserts:
+      - matchRegex:
+          path: data.relay
+          pattern: "(?s)traces:.*?processors:\\n\\s+- memory_limiter\\n\\s+- resource_detection/env\\n\\s+- batch"
+      - notMatchRegex:
+          path: data.relay
+          pattern: "resourcedetection/env"
+
+  - it: with rewrite enabled, does not prepend a second resource_detection/env when it is already in traces
+    set:
+      mode: daemonset
+      image:
+        repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      command:
+        name: otelcol-k8s
+      presets:
+        resourceDetection:
+          enabled: true
+      config:
+        service:
+          pipelines:
+            traces:
+              processors:
+                - memory_limiter
+                - resource_detection/env
+                - batch
+    asserts:
+      - matchRegex:
+          path: data.relay
+          pattern: "(?s)traces:.*?processors:\\n\\s+- memory_limiter\\n\\s+- resource_detection/env\\n\\s+- batch"
