@@ -20,13 +20,15 @@ metadata:
   {{- end }}
 spec:
   endpoints:
+    {{- $metricsEndpoint := dict }}
     {{- if $metricsPort }}
-    {{- $metricsEndpoint := mergeOverwrite (dict "port" .Values.service.portName "path" ($configMeta.prometheusPath | default "/metrics") "scheme" "http") (deepCopy .Values.serviceMonitor.metrics.endpoint) }}
+    {{- $metricsEndpoint = mergeOverwrite (dict "port" .Values.service.portName "path" ($configMeta.prometheusPath | default "/metrics") "scheme" "http") (deepCopy .Values.serviceMonitor.metrics.endpoint) }}
     - {{- toYaml $metricsEndpoint | nindent 6 }}
     {{- end }}
-    {{- if and $internalMetricsPort (ne $metricsPort $internalMetricsPort) }}
-    {{- $internalEndpoint := mergeOverwrite (dict "port" .Values.service.internalMetrics.portName "path" ($configMeta.internalMetricsPath | default "/internal/metrics") "scheme" "http") (deepCopy .Values.serviceMonitor.internalMetrics.endpoint) }}
-    - {{- toYaml $internalEndpoint | nindent 6 }}
+
+    {{- $internalEndpointYaml := include "obi.serviceMonitor.internalEndpoint" (dict "root" . "configMeta" $configMeta "metricsPort" $metricsPort "internalMetricsPort" $internalMetricsPort "metricsEndpoint" $metricsEndpoint) }}
+    {{- if $internalEndpointYaml }}
+    - {{- $internalEndpointYaml | nindent 6 }}
     {{- end }}
   jobLabel: {{ .Values.serviceMonitor.jobLabel | default (include "obi.fullname" .) }}
   selector:
