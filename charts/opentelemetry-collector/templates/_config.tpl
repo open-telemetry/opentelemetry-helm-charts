@@ -908,16 +908,19 @@ gcp:
       {{- end }}
       {{- $_ := set $proc "detectors" ($newDetectors | uniq) }}
       {{- range $old, $new := $detectorRenames }}
-        {{- if hasKey $proc $old }}
-          {{- $legacy := deepCopy (index $proc $old | default dict) }}
-          {{- $current := deepCopy (index $proc $new | default dict) }}
-          {{- /* The settings of the detector that is listed win. The new name wins when both or neither are listed. */}}
-          {{- if and (has $old $listed) (not (has $new $listed)) }}
-            {{- $_ := set $proc $new (mustMergeOverwrite $current $legacy) }}
-          {{- else }}
-            {{- $_ := set $proc $new (mustMergeOverwrite $legacy $current) }}
+        {{- $legacyActive := and (has $old $listed) (not (has $new $listed)) }}
+        {{- if and (not $legacyActive) (hasKey $proc $old) }}
+          {{- if and (not (hasKey $proc $new)) (not (has $new $listed)) }}
+            {{- $_ := set $proc $new (index $proc $old) }}
           {{- end }}
           {{- $_ := unset $proc $old }}
+        {{- else if $legacyActive }}
+          {{- if hasKey $proc $old }}
+            {{- $_ := set $proc $new (index $proc $old) }}
+            {{- $_ := unset $proc $old }}
+          {{- else if hasKey $proc $new }}
+            {{- $_ := unset $proc $new }}
+          {{- end }}
         {{- end }}
       {{- end }}
     {{- end }}
