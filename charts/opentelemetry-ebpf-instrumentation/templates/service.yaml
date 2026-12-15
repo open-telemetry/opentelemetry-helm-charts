@@ -3,6 +3,7 @@
 {{- $configMeta := include "obi.configMeta" . | fromYaml }}
 {{- $metricsPort := .Values.service.targetPort | default $configMeta.prometheusPort }}
 {{- $internalMetricsPort := .Values.service.internalMetrics.targetPort | default $configMeta.internalMetricsPort }}
+{{- if or $metricsPort $internalMetricsPort }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -73,4 +74,5 @@ spec:
     {{- end }}
   selector:
     {{- include "obi.selectorLabels" . | nindent 4 }}
+{{- end }}
 {{- end }}

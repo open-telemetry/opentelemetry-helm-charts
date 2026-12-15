@@ -80,3 +80,71 @@ tests:
       - equal:
           path: spec.ports[1].targetPort
           value: 6060
+
+  - it: omits the service when Config v2 has no Prometheus listeners
+    set:
+      service.enabled: true
+      config.data.extensions.obi.version: "2.0"
+      config.data.meter_provider.readers: []
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: omits the service when Config v1 has no Prometheus listeners
+    set:
+      service.enabled: true
+      config.data.prometheus_export.port: 0
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: exposes internal metrics when application metrics are disabled
+    set:
+      service.enabled: true
+      config.data.extensions.obi.version: "2.0"
+      config.data.extensions.obi.daemon.internal_metrics.prometheus.port: 6060
+      config.data.meter_provider.readers: []
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+      - equal:
+          path: spec.ports[0].name
+          value: int-metrics
+      - equal:
+          path: spec.ports[0].targetPort
+          value: 6060
+
+  - it: retains an explicit application target port without configured readers
+    set:
+      service.enabled: true
+      service.targetPort: 9191
+      config.data.extensions.obi.version: "2.0"
+      config.data.meter_provider.readers: []
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+      - equal:
+          path: spec.ports[0].name
+          value: metrics
+      - equal:
+          path: spec.ports[0].targetPort
+          value: 9191
+
+  - it: retains an explicit internal target port without configured readers
+    set:
+      service.enabled: true
+      service.internalMetrics.targetPort: 6060
+      config.data.extensions.obi.version: "2.0"
+      config.data.meter_provider.readers: []
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+      - equal:
+          path: spec.ports[0].name
+          value: int-metrics
+      - equal:
+          path: spec.ports[0].targetPort
+          value: 6060
