@@ -28,6 +28,25 @@ The Jaeger and Zipkin ports are still enabled by default. To remove their entrie
 
 The `zipkin` exporter and the `attributes`, `resource`, and `span` processors were also removed from the core distribution. See the [Collector 0.167.0 release notes](https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.167.0) for details.
 
+## 0.185.0 to 0.186.0
+
+The `rewriteDeprecatedComponentNames` flag now also renames the `resourcedetection` processor to `resource_detection`. OpenTelemetry Collector Contrib renamed the processor in v0.153.0, while `resourcedetection` remains available as a deprecated alias. With the flag enabled (the default), the resource-detection preset and any `resourcedetection` processor you define in `config.processors` are rewritten to `resource_detection`, and your settings are retained.
+
+If you use a Collector image older than v0.153.0 that does not recognize `resource_detection`, set `rewriteDeprecatedComponentNames: false` to keep using `resourcedetection`.
+
+The flag only controls component names. The preset still defaults to the `k8s_api` detector, which Collector Contrib added in v0.154.0. Images older than that, including v0.152.0 and v0.153.0, need the legacy detector as well:
+
+```yaml
+rewriteDeprecatedComponentNames: false
+presets:
+  resourceDetection:
+    enabled: true
+    k8snode:
+      enabled: true
+```
+
+`rewriteDeprecatedComponentNames: false` is also required here, because when the flag is on the chart rewrites the `k8snode` detector and its `k8snode:` settings to `k8s_api`. Only the settings of the detector listed in `detectors` are kept, so any setting that detector leaves unset keeps the Collector default. Settings under the other detector name are dropped. If the listed detector has no settings of its own, the Collector defaults apply. When both detectors or neither is listed, the `k8s_api:` settings are used, or the `k8snode:` settings if there are no `k8s_api:` settings.
+
 ## 0.182.0 to 0.183.0
 
 The `rewriteDeprecatedComponentNames` flag now also handles renaming the `kubeletstats` receiver to `kubelet_stats`. The `kubeletstats` receiver was renamed to `kubelet_stats` in OpenTelemetry Collector Contrib v0.152.0, and `kubeletstats` remains as a deprecated alias that logs a warning at runtime. The flag is enabled by default, and the `presets.kubeletMetrics` receiver — and any `kubeletstats` receiver you define in `config.receivers` — is automatically rewritten to `kubelet_stats` in the generated config.
