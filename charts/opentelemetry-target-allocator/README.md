@@ -83,11 +83,13 @@ For more examples see [Examples](examples).
 | targetAllocator.config.filter_strategy | string | `"relabel-config"` |  |
 | targetAllocator.config.config.scrape_configs | list | `[]` |  |
 | targetAllocator.resources | object | `{}` | Resource requests and limits for the target allocator container |
+| targetAllocator.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true}` | Container-level security context for the target allocator container Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/ |
 | targetAllocator.livenessProbe | object | `{"httpGet":{"path":"/livez","port":8080},"initialDelaySeconds":15,"periodSeconds":20}` | liveness probe configuration Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/ |
 | targetAllocator.readinessProbe | object | `{"httpGet":{"path":"/readyz","port":8080},"initialDelaySeconds":5,"periodSeconds":10}` | readiness probe configuration Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/ |
 | targetAllocator.podAnnotations | object | `{}` | Pod annotations to add to the target allocator pod |
 | targetAllocator.podLabels | object | `{}` | Pod labels to add to the target allocator pod |
 | targetAllocator.extraEnvs | list | `[]` | Extra environment variables to set in the target allocator container. Supports templating; see the prose above this key in values.yaml. Ref: https://kubernetes.io/docs/tasks/inject-data-application/define-environment-variable-container/ |
+| podSecurityContext | object | `{"runAsGroup":65532,"runAsNonRoot":true,"runAsUser":65532,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod-level security context for the target allocator pod Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/ |
 | affinity | object | `{}` | Affinity for the target allocator pod |
 | tolerations | list | `[]` | Tolerations for the target allocator pod |
 | nodeSelector | object | `{}` | Node selector for the target allocator pod |
