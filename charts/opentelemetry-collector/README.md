@@ -588,7 +588,7 @@ For more examples see [Examples](examples).
 | extraEnvsFrom | list | `[]` | This also supports template content, which will eventually be converted to yaml. |
 | extraVolumes | list | `[]` | This also supports template content, which will eventually be converted to yaml. |
 | extraVolumeMounts | list | `[]` | This also supports template content, which will eventually be converted to yaml. |
-| extraManifests | list or object | unset | Additional Kubernetes manifests rendered with `tpl`. Helm merges maps by key across values files and replaces lists. Map keys do not set `metadata.name`. |
+| extraManifests | list or object | unset | Additional Kubernetes manifests rendered with `tpl`. Helm merges maps by key across values files and replaces lists. Set a map entry to `null` to skip an inherited manifest. Map keys do not set `metadata.name`. |
 | ports.otlp.enabled | bool | `true` |  |
 | ports.otlp.containerPort | int | `4317` |  |
 | ports.otlp.servicePort | int | `4317` |  |
