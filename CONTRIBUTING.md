@@ -24,6 +24,8 @@ To work with this repository, ensure you have:
 
 - [helm-docs](https://github.com/norwoodj/helm-docs) (for generating the chart READMEs)
 
+- [helm-unittest](https://github.com/helm-unittest/helm-unittest) 1.3.0+ (for running the unit tests)
+
 ### Platform Notes
 
 Docker or Kubernetes cluster access (for testing chart installations)
@@ -47,7 +49,11 @@ TBD
 
 Testing
 
-TBD
+Unit tests check that a chart's templates render what we expect. They live in `charts/<chart>/tests` and use [helm-unittest](https://github.com/helm-unittest/helm-unittest).
+
+Install the plugin with `make install-helm-unittest`, then run the tests of every chart with `make unit-test`. To test a single chart, use the `CHARTS` variable, for example `make unit-test CHARTS=opentelemetry-collector`.
+
+Add or update unit tests when you change the logic in a template. They do not need to cover every field, and should not use snapshots, because the rendered examples already show how the output changes.
 
 ## Technical Requirements
 

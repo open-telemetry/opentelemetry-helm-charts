@@ -11,6 +11,25 @@ permissions:
   contents: read
 
 jobs:
+  collector-unit-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup
+        uses: $/.github/actions/setup
+        with:
+          create-kind-cluster: "false"
+          helm-version: "v4.0.5"
+
+      - name: Install helm-unittest
+        run: make install-helm-unittest
+
+      - name: Run unit tests
+        run: make unit-test CHARTS=opentelemetry-collector
+
   collector-test:
     runs-on: ubuntu-latest
     steps:
