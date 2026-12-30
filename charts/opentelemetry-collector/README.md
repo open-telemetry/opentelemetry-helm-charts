@@ -60,7 +60,30 @@ For this reason, by default the chart binds all the Collector's endpoints to the
 
 More info is available in the [Security Best Practices documentation](https://github.com/open-telemetry/opentelemetry-collector/blob/main/docs/security-best-practices.md#safeguards-against-denial-of-service-attacks)
 
-Some care must be taken when using `hostNetwork: true`, as then OpenTelemetry Collector will listen on all the addresses in the host network namespace.
+In DaemonSet mode, `hostNetwork: false` does not disable host ports.
+By default, the chart sets `hostPort` for the OTLP, Jaeger, and Zipkin receivers.
+
+To disable the default host ports and keep the receivers enabled, set `hostPort: 0` for each port.
+
+```yaml
+hostNetwork: false
+ports:
+  otlp:
+    hostPort: 0
+  otlp-http:
+    hostPort: 0
+  jaeger-compact:
+    hostPort: 0
+  jaeger-thrift:
+    hostPort: 0
+  jaeger-grpc:
+    hostPort: 0
+  zipkin:
+    hostPort: 0
+```
+
+With `hostNetwork: true`, the Collector shares the node's network namespace.
+Receivers can be reachable on the node's addresses even if you set `hostPort: 0`.
 
 ## Configuration
 
@@ -631,7 +654,7 @@ For more examples see [Examples](examples).
 | podAnnotations | object | `{}` |  |
 | podLabels | object | `{}` |  |
 | additionalLabels | object | `{}` | Common labels to add to all otel-collector resources. Evaluated as a template. |
-| hostNetwork | bool | `false` | Host networking requested for this pod. Use the host's network namespace. |
+| hostNetwork | bool | `false` | Use the node's network namespace. In DaemonSet mode, `false` does not disable host ports. To disable a host port, set `hostNetwork: false` and `ports.<name>.hostPort: 0`. |
 | hostPID | bool | `false` |  |
 | hostAliases | list | `[]` | Adding entries to Pod /etc/hosts with HostAliases https://kubernetes.io/docs/tasks/network/customize-hosts-file-for-pods/ |
 | dnsPolicy | string | `""` | Pod DNS policy ClusterFirst, ClusterFirstWithHostNet, None, Default, None |
