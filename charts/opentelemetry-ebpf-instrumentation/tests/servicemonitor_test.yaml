@@ -317,7 +317,7 @@ tests:
           path: spec.endpoints[1].path
           value: /internal/metrics
 
-  - it: does not infer an omitted Config v1 internal metrics path
+  - it: uses the Config v1 default internal path with a custom application path
     set:
       service:
         enabled: true
@@ -334,13 +334,19 @@ tests:
     asserts:
       - lengthEqual:
           path: spec.endpoints
-          count: 1
+          count: 2
       - equal:
           path: spec.endpoints[0].port
           value: metrics
       - equal:
           path: spec.endpoints[0].path
           value: /app-metrics
+      - equal:
+          path: spec.endpoints[1].port
+          value: metrics
+      - equal:
+          path: spec.endpoints[1].path
+          value: /internal/metrics
 
   - it: runs the path relabeling after custom rules on a shared port
     set:
@@ -391,3 +397,64 @@ tests:
       - equal:
           path: spec.endpoints[1].relabelings[2].targetLabel
           value: metrics_path
+
+  - it: uses the Config v1 default internal path when metrics share a port
+    set:
+      service:
+        enabled: true
+      serviceMonitor:
+        enabled: true
+      config:
+        data:
+          internal_metrics:
+            prometheus:
+              port: 9090
+    asserts:
+      - lengthEqual:
+          path: spec.endpoints
+          count: 2
+      - equal:
+          path: spec.endpoints[0].port
+          value: metrics
+      - equal:
+          path: spec.endpoints[0].path
+          value: /metrics
+      - equal:
+          path: spec.endpoints[1].port
+          value: metrics
+      - equal:
+          path: spec.endpoints[1].path
+          value: /internal/metrics
+      - equal:
+          path: spec.endpoints[1].relabelings[0].sourceLabels[0]
+          value: __metrics_path__
+      - equal:
+          path: spec.endpoints[1].relabelings[0].targetLabel
+          value: metrics_path
+
+  - it: uses the Config v1 default internal path with an empty environment value
+    set:
+      service:
+        enabled: true
+      serviceMonitor:
+        enabled: true
+      env:
+        OTEL_EBPF_INTERNAL_METRICS_PROMETHEUS_PATH: ""
+      config:
+        data:
+          internal_metrics:
+            prometheus:
+              port: 9090
+    asserts:
+      - lengthEqual:
+          path: spec.endpoints
+          count: 2
+      - equal:
+          path: spec.endpoints[0].path
+          value: /metrics
+      - equal:
+          path: spec.endpoints[1].port
+          value: metrics
+      - equal:
+          path: spec.endpoints[1].path
+          value: /internal/metrics

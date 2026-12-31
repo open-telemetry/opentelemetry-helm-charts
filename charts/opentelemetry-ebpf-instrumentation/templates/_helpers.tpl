@@ -440,7 +440,11 @@ An empty config defaults to v2. Non-empty config without the v2 marker is v1.
       {{- $internalConfig := get $effectiveConfig "internal_metrics" | default dict }}
       {{- $internalPrometheus := get $internalConfig "prometheus" | default dict }}
       {{- if not (hasKey $internalPrometheus "path") }}
-        {{- $pathKnown = false }}
+        {{- if and (not $pathFromValueFrom) (eq (toString (get (.Values.env | default dict) $pathEnv)) "") }}
+          {{- $_ := set $internalEndpoint "path" "/internal/metrics" }}
+        {{- else }}
+          {{- $pathKnown = false }}
+        {{- end }}
       {{- end }}
     {{- end }}
     {{- $metricsPath := get $metricsEndpoint "path" | default "/metrics" | toString }}
