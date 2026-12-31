@@ -1,0 +1,364 @@
+suite: presets.resourceDetection
+templates:
+  - templates/configmap-agent.yaml
+set:
+  mode: daemonset
+  presets.resourceDetection.enabled: true
+tests:
+  - it: adds the processor first in every pipeline
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"]
+          value:
+            detectors:
+              - env
+              - k8s_api
+      - equal: &processorFirst
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - resourcedetection/env
+            - memory_limiter
+            - batch
+      - equal:
+          <<: *processorFirst
+          innerPath: service.pipelines.metrics.processors
+      - equal:
+          <<: *processorFirst
+          innerPath: service.pipelines.traces.processors
+
+  - it: adds nothing when every detector is disabled
+    set:
+      presets.resourceDetection.env.enabled: false
+      presets.resourceDetection.k8s_api.enabled: false
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"]
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - memory_limiter
+            - batch
+
+  - it: adds its detectors to user config and keeps the position the user chose
+    set:
+      config:
+        processors:
+          resourcedetection/env:
+            detectors:
+              - system
+              - env
+            override: false
+        service:
+          pipelines:
+            logs:
+              processors:
+                - memory_limiter
+                - resourcedetection/env
+                - batch
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"]
+          value:
+            detectors:
+              - system
+              - env
+              - k8s_api
+            override: false
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - memory_limiter
+            - resourcedetection/env
+            - batch
+
+  - it: keeps the preset settings when the user's component is empty
+    set:
+      config.processors.resourcedetection/env: null
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - env
+            - k8s_api
+
+  - it: enables the cluster name attribute for cloud detectors
+    set:
+      presets.resourceDetection.eks.enabled: true
+      presets.resourceDetection.aks.enabled: true
+      presets.resourceDetection.gcp.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - env
+            - k8s_api
+            - aks
+            - eks
+            - gcp
+      - equal: &clusterNameEnabled
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].eks.resource_attributes["k8s.cluster.name"].enabled
+          value: true
+      - equal:
+          <<: *clusterNameEnabled
+          innerPath: processors["resourcedetection/env"].aks.resource_attributes["k8s.cluster.name"].enabled
+      - equal:
+          <<: *clusterNameEnabled
+          innerPath: processors["resourcedetection/env"].gcp.resource_attributes["k8s.cluster.name"].enabled
+
+  - it: uses k8snode instead of k8s_api when it is enabled and rewriting is disabled
+    set:
+      presets.resourceDetection.k8snode.enabled: true
+      rewriteDeprecatedComponentNames: false
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - env
+            - k8snode
+
+  - it: does not recreate any pipeline the user removed
+    set:
+      config.service.pipelines:
+        logs: null
+        metrics: null
+        traces: null
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.traces
+
+  - it: keeps the position the user chose in every pipeline
+    set:
+      config:
+        processors:
+          resourcedetection/env: {}
+        service:
+          pipelines:
+            logs:
+              processors:
+                - batch
+                - resourcedetection/env
+            metrics:
+              processors:
+                - batch
+                - resourcedetection/env
+            traces:
+              processors:
+                - batch
+                - resourcedetection/env
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - batch
+            - resourcedetection/env
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.processors
+          value:
+            - batch
+            - resourcedetection/env
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.traces.processors
+          value:
+            - batch
+            - resourcedetection/env
+
+---
+suite: presets.resourceDetection with one detector in daemonset mode
+templates:
+  - templates/configmap-agent.yaml
+set:
+  mode: daemonset
+  presets.resourceDetection:
+    enabled: true
+    env:
+      enabled: false
+    k8s_api:
+      enabled: false
+tests:
+  - it: adds only the env detector
+    set:
+      presets.resourceDetection.env.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - env
+
+  - it: adds only the k8s_api detector
+    set:
+      presets.resourceDetection.k8s_api.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - k8s_api
+
+  - it: rewrites the deprecated k8snode detector
+    set:
+      presets.resourceDetection.k8snode.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - k8s_api
+
+  - it: adds only the aks detector
+    set:
+      presets.resourceDetection.aks.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - aks
+
+  - it: adds only the eks detector
+    set:
+      presets.resourceDetection.eks.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - eks
+
+  - it: adds only the gcp detector
+    set:
+      presets.resourceDetection.gcp.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - gcp
+
+---
+suite: presets.resourceDetection with one detector in deployment mode
+templates:
+  - templates/configmap.yaml
+set:
+  mode: deployment
+  presets.resourceDetection:
+    enabled: true
+    env:
+      enabled: false
+    k8s_api:
+      enabled: false
+tests:
+  - it: adds only the env detector
+    set:
+      presets.resourceDetection.env.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - env
+
+  - it: adds only the k8s_api detector
+    set:
+      presets.resourceDetection.k8s_api.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - k8s_api
+
+  - it: rewrites the deprecated k8snode detector
+    set:
+      presets.resourceDetection.k8snode.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - k8s_api
+
+  - it: adds only the aks detector
+    set:
+      presets.resourceDetection.aks.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - aks
+
+  - it: adds only the eks detector
+    set:
+      presets.resourceDetection.eks.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - eks
+
+  - it: adds only the gcp detector
+    set:
+      presets.resourceDetection.gcp.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].detectors
+          value:
+            - gcp
+
+  - it: adds nothing when every detector is disabled
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"]

@@ -1,0 +1,118 @@
+suite: names and labels
+templates:
+  - templates/deployment.yaml
+set:
+  mode: deployment
+  image.repository: my-registry/my-collector
+  enableConfigChecksumAnnotation: false
+tests:
+  - it: does not repeat the chart name when the release name contains it
+    release:
+      name: my-opentelemetry-collector
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-opentelemetry-collector
+
+  - it: uses nameOverride in the names and selector
+    set:
+      nameOverride: gateway
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-gateway
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: gateway
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/name"]
+          value: gateway
+
+  - it: does not add the release name to fullnameOverride
+    set:
+      fullnameOverride: gateway
+      nameOverride: ignored
+    asserts:
+      - equal:
+          path: metadata.name
+          value: gateway
+
+  # Both names have a dash as their 63rd character, which must not be left at the end.
+  - it: shortens a long release name
+    release:
+      name: release-name-with-exactly-forty-eight-characters
+    asserts:
+      - equal:
+          path: metadata.name
+          value: release-name-with-exactly-forty-eight-characters-opentelemetry
+
+  - it: shortens a long fullnameOverride
+    set:
+      fullnameOverride: a-full-name-that-is-exactly-sixty-two-characters-long-12345678-and-more
+    asserts:
+      - equal:
+          path: metadata.name
+          value: a-full-name-that-is-exactly-sixty-two-characters-long-12345678
+
+  - it: replaces the release namespace with namespaceOverride
+    set:
+      namespaceOverride: my-namespace
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: my-namespace
+
+  - it: replaces characters that labels do not allow in the chart version
+    chart:
+      version: 1.2.3+build
+    asserts:
+      - equal:
+          path: metadata.labels["helm.sh/chart"]
+          value: opentelemetry-collector-1.2.3_build
+
+  - it: adds templated labels without changing the selector
+    set:
+      additionalLabels:
+        example: "{{ .Release.Name }}-label"
+    asserts:
+      - equal:
+          path: metadata.labels.example
+          value: RELEASE-NAME-label
+      - notExists:
+          path: spec.selector.matchLabels.example
+
+  - it: adds the chart's appVersion to the labels
+    chart:
+      appVersion: 1.2.3
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/version"]
+          value: 1.2.3
+
+---
+suite: extraManifests
+templates:
+  - templates/extraManifests.yaml
+tests:
+  - it: renders templates in every extra manifest
+    set:
+      extraManifests:
+        - apiVersion: v1
+          kind: Secret
+          metadata:
+            name: "{{ .Release.Name }}-secret"
+        - apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: "{{ .Release.Name }}-config"
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-secret
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-config
+        documentIndex: 1

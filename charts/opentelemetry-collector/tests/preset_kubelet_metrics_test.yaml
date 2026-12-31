@@ -1,0 +1,83 @@
+suite: presets.kubeletMetrics
+templates:
+  - templates/configmap-agent.yaml
+set:
+  mode: daemonset
+  presets.kubeletMetrics.enabled: true
+tests:
+  - it: adds the receiver to the metrics pipeline
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.kubelet_stats
+          value:
+            auth_type: serviceAccount
+            collection_interval: 20s
+            endpoint: ${env:K8S_NODE_IP}:10250
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - otlp
+            - prometheus
+            - kubelet_stats
+
+  - it: gives user config precedence and keeps the other preset settings
+    set:
+      config.receivers.kubelet_stats:
+        collection_interval: 60s
+        insecure_skip_verify: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.kubelet_stats
+          value:
+            auth_type: serviceAccount
+            collection_interval: 60s
+            endpoint: ${env:K8S_NODE_IP}:10250
+            insecure_skip_verify: true
+
+  - it: merges user config that uses the deprecated name
+    values:
+      - ../ci/preset-kubeletmetrics-deprecated-name-values.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.kubelet_stats
+          value:
+            auth_type: serviceAccount
+            collection_interval: 60s
+            endpoint: ${env:K8S_NODE_IP}:10250
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.kubeletstats
+
+  - it: uses the deprecated name when rewriting is disabled
+    values:
+      - ../ci/preset-kubeletmetrics-legacy-name-values.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.kubeletstats
+          value:
+            auth_type: serviceAccount
+            collection_interval: 60s
+            endpoint: ${env:K8S_NODE_IP}:10250
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.kubelet_stats
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - otlp
+            - prometheus
+            - kubeletstats

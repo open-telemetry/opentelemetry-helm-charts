@@ -1,0 +1,461 @@
+suite: RBAC
+templates:
+  - templates/clusterrole.yaml
+  - templates/clusterrolebinding.yaml
+set:
+  mode: deployment
+tests:
+  - it: does not create a ClusterRole by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: creates a ClusterRole with the user's rules
+    set:
+      clusterRole.create: true
+      clusterRole.rules: &userRules
+        - apiGroups:
+            - example.com
+          resources:
+            - widgets
+          verbs:
+            - get
+    asserts:
+      - equal:
+          path: rules
+          value: *userRules
+        template: templates/clusterrole.yaml
+      - hasDocuments: &created
+          count: 1
+        template: templates/clusterrolebinding.yaml
+
+  - it: adds the rules of the presets to the user's rules
+    set:
+      clusterRole.create: true
+      clusterRole.rules: *userRules
+      presets.kubeletMetrics.enabled: true
+      presets.clusterMetrics.enabled: true
+      replicaCount: 2
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - example.com
+            resources:
+              - widgets
+            verbs:
+              - get
+        template: templates/clusterrole.yaml
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - coordination.k8s.io
+            resources:
+              - leases
+          any: true
+        template: templates/clusterrole.yaml
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - ""
+            resources:
+              - nodes/stats
+          any: true
+        template: templates/clusterrole.yaml
+
+  - it: grants access for the kubernetesAttributes preset
+    set:
+      presets.kubernetesAttributes.enabled: true
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - pods
+                - namespaces
+              verbs:
+                - get
+                - watch
+                - list
+            - apiGroups:
+                - apps
+              resources:
+                - replicasets
+              verbs:
+                - get
+                - list
+                - watch
+            - apiGroups:
+                - extensions
+              resources:
+                - replicasets
+              verbs:
+                - get
+                - list
+                - watch
+        template: templates/clusterrole.yaml
+      - hasDocuments: *created
+        template: templates/clusterrolebinding.yaml
+
+  - it: grants access for the clusterMetrics preset
+    set:
+      presets.clusterMetrics.enabled: true
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - events
+                - namespaces
+                - namespaces/status
+                - nodes
+                - nodes/spec
+                - pods
+                - pods/status
+                - replicationcontrollers
+                - replicationcontrollers/status
+                - resourcequotas
+                - services
+              verbs: &readOnly
+                - get
+                - list
+                - watch
+            - apiGroups:
+                - apps
+              resources:
+                - daemonsets
+                - deployments
+                - replicasets
+                - statefulsets
+              verbs: *readOnly
+            - apiGroups:
+                - extensions
+              resources:
+                - daemonsets
+                - deployments
+                - replicasets
+              verbs: *readOnly
+            - apiGroups:
+                - batch
+              resources:
+                - jobs
+                - cronjobs
+              verbs: *readOnly
+            - apiGroups:
+                - autoscaling
+              resources:
+                - horizontalpodautoscalers
+              verbs: *readOnly
+        template: templates/clusterrole.yaml
+      - hasDocuments: *created
+        template: templates/clusterrolebinding.yaml
+
+  - it: grants access for the kubeletMetrics preset
+    set:
+      presets.kubeletMetrics.enabled: true
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - nodes/stats
+              verbs:
+                - get
+                - watch
+                - list
+        template: templates/clusterrole.yaml
+      - hasDocuments: *created
+        template: templates/clusterrolebinding.yaml
+
+  - it: grants access for the k8sobjects receiver of the kubernetesEvents preset
+    set:
+      presets.kubernetesEvents.enabled: true
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - events.k8s.io
+              resources:
+                - events
+              verbs:
+                - watch
+                - list
+        template: templates/clusterrole.yaml
+      - hasDocuments: *created
+        template: templates/clusterrolebinding.yaml
+
+  - it: grants access for the k8s_events receiver of the kubernetesEvents preset
+    set:
+      presets.kubernetesEvents.enabled: true
+      presets.kubernetesEvents.useK8sEventsReceiver: true
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - events
+              verbs: *readOnly
+        template: templates/clusterrole.yaml
+
+  - it: grants access to pods when annotationDiscovery collects logs
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+    asserts:
+      - equal: &readPods
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - pods
+              verbs: *readOnly
+        template: templates/clusterrole.yaml
+      - hasDocuments: *created
+        template: templates/clusterrolebinding.yaml
+
+  - it: grants access to pods when annotationDiscovery collects metrics
+    set:
+      presets.annotationDiscovery.metrics.enabled: true
+    asserts:
+      - equal: *readPods
+        template: templates/clusterrole.yaml
+      - hasDocuments: *created
+        template: templates/clusterrolebinding.yaml
+
+  - it: grants access for the k8s_api detector
+    set:
+      presets.resourceDetection.enabled: true
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - nodes
+              verbs: *readOnly
+            - apiGroups:
+                - ""
+              resources:
+                - namespaces
+              resourceNames:
+                - kube-system
+              verbs:
+                - get
+        template: templates/clusterrole.yaml
+      - hasDocuments: *created
+        template: templates/clusterrolebinding.yaml
+
+  - it: grants access only to nodes for the deprecated k8snode detector
+    set:
+      presets.resourceDetection.enabled: true
+      presets.resourceDetection.k8snode.enabled: true
+    asserts:
+      - equal: &readNodes
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - nodes
+              verbs: *readOnly
+        template: templates/clusterrole.yaml
+
+  - it: grants access for the deprecated k8snode detector when k8s_api is disabled
+    set:
+      presets.resourceDetection.enabled: true
+      presets.resourceDetection.k8s_api.enabled: false
+      presets.resourceDetection.k8snode.enabled: true
+    asserts:
+      - equal: *readNodes
+        template: templates/clusterrole.yaml
+      - hasDocuments: *created
+        template: templates/clusterrolebinding.yaml
+
+  - it: does not create a ClusterRole for detectors that do not use the Kubernetes API
+    set:
+      presets.resourceDetection.enabled: true
+      presets.resourceDetection.k8s_api.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: binds the default names to each other
+    set:
+      clusterRole.create: true
+    asserts:
+      - equal: &roleName
+          path: metadata.name
+          value: RELEASE-NAME-opentelemetry-collector
+        template: templates/clusterrole.yaml
+      - equal: *roleName
+        template: templates/clusterrolebinding.yaml
+      - equal:
+          path: roleRef.name
+          value: RELEASE-NAME-opentelemetry-collector
+        template: templates/clusterrolebinding.yaml
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: RELEASE-NAME-opentelemetry-collector
+              namespace: NAMESPACE
+        template: templates/clusterrolebinding.yaml
+
+  - it: binds the names, namespace, and annotations the user chose
+    set:
+      namespaceOverride: my-namespace
+      serviceAccount.name: my-account
+      clusterRole:
+        create: true
+        name: my-role
+        annotations:
+          example: "{{ .Release.Name }}-role"
+        clusterRoleBinding:
+          name: my-binding
+          annotations:
+            example: "{{ .Release.Name }}-binding"
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-role
+        template: templates/clusterrole.yaml
+      - equal:
+          path: metadata.annotations.example
+          value: RELEASE-NAME-role
+        template: templates/clusterrole.yaml
+      - equal:
+          path: metadata.name
+          value: my-binding
+        template: templates/clusterrolebinding.yaml
+      - equal:
+          path: metadata.annotations.example
+          value: RELEASE-NAME-binding
+        template: templates/clusterrolebinding.yaml
+      - equal:
+          path: roleRef.name
+          value: my-role
+        template: templates/clusterrolebinding.yaml
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: my-account
+              namespace: my-namespace
+        template: templates/clusterrolebinding.yaml
+
+  - it: does not grant access to nodes or namespaces for other detectors
+    set:
+      presets.kubeletMetrics.enabled: true
+      presets.resourceDetection.enabled: true
+      presets.resourceDetection.k8s_api.enabled: false
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - nodes/stats
+              verbs:
+                - get
+                - watch
+                - list
+        template: templates/clusterrole.yaml
+
+  - it: binds the ClusterRole of the kubernetesObjects preset
+    set:
+      presets.kubernetesObjects.enabled: true
+    asserts:
+      - hasDocuments: *created
+        template: templates/clusterrole.yaml
+      - hasDocuments: *created
+        template: templates/clusterrolebinding.yaml
+
+  - it: does not add annotations by default
+    set:
+      clusterRole.create: true
+    asserts:
+      - notExists: &noAnnotations
+          path: metadata.annotations
+        template: templates/clusterrole.yaml
+      - notExists: *noAnnotations
+        template: templates/clusterrolebinding.yaml
+
+---
+suite: ServiceAccount
+templates:
+  - templates/serviceaccount.yaml
+  - templates/deployment.yaml
+set:
+  mode: deployment
+  image.repository: my-registry/my-collector
+  enableConfigChecksumAnnotation: false
+tests:
+  - it: creates a ServiceAccount for the pods by default
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-opentelemetry-collector
+        template: templates/serviceaccount.yaml
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: RELEASE-NAME-opentelemetry-collector
+        template: templates/deployment.yaml
+
+  - it: creates a ServiceAccount with the name and annotations the user chose
+    set:
+      serviceAccount.name: my-account
+      serviceAccount.annotations:
+        example: "{{ .Release.Name }}-annotation"
+    asserts:
+      - equal:
+          path: metadata.name
+          value: my-account
+        template: templates/serviceaccount.yaml
+      - equal:
+          path: metadata.annotations.example
+          value: RELEASE-NAME-annotation
+        template: templates/serviceaccount.yaml
+      - equal: &podAccount
+          path: spec.template.spec.serviceAccountName
+          value: my-account
+        template: templates/deployment.yaml
+
+  - it: uses an existing ServiceAccount
+    set:
+      serviceAccount.create: false
+      serviceAccount.name: my-account
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/serviceaccount.yaml
+      - equal: *podAccount
+        template: templates/deployment.yaml
+
+  - it: uses the namespace's default ServiceAccount when it does not create one
+    set:
+      serviceAccount.create: false
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: default
+        template: templates/deployment.yaml
+
+  - it: does not add annotations by default
+    asserts:
+      - notExists:
+          path: metadata.annotations
+        template: templates/serviceaccount.yaml

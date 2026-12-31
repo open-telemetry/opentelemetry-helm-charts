@@ -1,0 +1,146 @@
+suite: presets.clusterMetrics
+templates:
+  - templates/configmap.yaml
+  - templates/configmap-agent.yaml
+  - templates/clusterrole.yaml
+set:
+  mode: deployment
+  presets.clusterMetrics.enabled: true
+tests:
+  - it: adds the receiver without leader election for a single replica
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8s_cluster
+          value:
+            collection_interval: 10s
+        template: templates/configmap.yaml
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - otlp
+            - prometheus
+            - k8s_cluster
+        template: templates/configmap.yaml
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.extensions
+          value:
+            - health_check
+        template: templates/configmap.yaml
+      - notContains: &leases
+          path: rules
+          content:
+            apiGroups:
+              - coordination.k8s.io
+            resources:
+              - leases
+          any: true
+        template: templates/clusterrole.yaml
+
+  - it: gives user config precedence and keeps the other preset settings
+    template: templates/configmap.yaml
+    set:
+      replicaCount: 2
+      config.receivers.k8s_cluster:
+        collection_interval: 60s
+        node_conditions_to_report:
+          - Ready
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8s_cluster
+          value:
+            collection_interval: 60s
+            k8s_leader_elector: k8s_leader_elector/k8s_cluster
+            node_conditions_to_report:
+              - Ready
+
+  - it: uses leader election with multiple replicas
+    set:
+      replicaCount: 2
+      config:
+        extensions:
+          pprof: {}
+        service:
+          extensions:
+            - health_check
+            - pprof
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8s_cluster.k8s_leader_elector
+          value: k8s_leader_elector/k8s_cluster
+        template: templates/configmap.yaml
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: extensions["k8s_leader_elector/k8s_cluster"]
+          value:
+            auth_type: serviceAccount
+            lease_name: k8s.cluster.receiver.opentelemetry.io
+            lease_namespace: NAMESPACE
+        template: templates/configmap.yaml
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.extensions
+          value:
+            - health_check
+            - pprof
+            - k8s_leader_elector/k8s_cluster
+        template: templates/configmap.yaml
+      - contains: *leases
+        template: templates/clusterrole.yaml
+
+  - it: does not use leader election when autoscaling allows a single replica
+    set:
+      autoscaling.enabled: true
+      autoscaling.maxReplicas: 1
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8s_cluster.k8s_leader_elector
+        template: templates/configmap.yaml
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.extensions
+          value:
+            - health_check
+        template: templates/configmap.yaml
+      - notContains: *leases
+        template: templates/clusterrole.yaml
+
+  - it: uses leader election in daemonset mode
+    set:
+      mode: daemonset
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8s_cluster.k8s_leader_elector
+          value: k8s_leader_elector/k8s_cluster
+        template: templates/configmap-agent.yaml
+      - contains: *leases
+        template: templates/clusterrole.yaml
+
+  - it: does not use leader election in daemonset mode when disabled
+    set:
+      mode: daemonset
+      presets.clusterMetrics.disableLeaderElection: true
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8s_cluster.k8s_leader_elector
+        template: templates/configmap-agent.yaml
+      - notContains: *leases
+        template: templates/clusterrole.yaml

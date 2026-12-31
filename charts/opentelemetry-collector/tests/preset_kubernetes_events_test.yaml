@@ -1,0 +1,67 @@
+suite: presets.kubernetesEvents
+templates:
+  - templates/configmap.yaml
+set:
+  mode: deployment
+  presets.kubernetesEvents.enabled: true
+tests:
+  - it: collects events with the k8sobjects receiver by default
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects
+          value:
+            objects:
+              - name: events
+                mode: watch
+                group: events.k8s.io
+                exclude_watch_type:
+                  - DELETED
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - k8sobjects
+
+  - it: keeps the preset objects when the user configures other receiver settings
+    set:
+      config.receivers.k8sobjects.auth_type: kubeConfig
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.auth_type
+          value: kubeConfig
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects[0].name
+          value: events
+
+  - it: merges user config into the k8s_events receiver when enabled
+    set:
+      presets.kubernetesEvents.useK8sEventsReceiver: true
+      config.receivers.k8s_events.namespaces:
+        - default
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8s_events
+          value:
+            namespaces:
+              - default
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - k8s_events

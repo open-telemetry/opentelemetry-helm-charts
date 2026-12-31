@@ -1,0 +1,308 @@
+suite: ConfigMap
+templates:
+  - templates/configmap.yaml
+  - templates/deployment.yaml
+  - templates/extraManifests.yaml
+set:
+  mode: deployment
+  image.repository: my-registry/my-collector
+tests:
+  - it: replaces the whole config with alternateConfig and still applies presets
+    template: templates/configmap.yaml
+    set:
+      presets.clusterMetrics.enabled: true
+      alternateConfig:
+        exporters:
+          debug: {}
+        service:
+          pipelines:
+            metrics:
+              exporters:
+                - debug
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          value:
+            exporters:
+              debug: {}
+            receivers:
+              k8s_cluster:
+                collection_interval: 10s
+            service:
+              pipelines:
+                metrics:
+                  exporters:
+                    - debug
+                  receivers:
+                    - k8s_cluster
+
+  - it: renders templates in the config
+    template: templates/configmap.yaml
+    set:
+      config.exporters.otlp_grpc.endpoint: "gateway.{{ .Release.Namespace }}:4317"
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: exporters.otlp_grpc.endpoint
+          value: gateway.NAMESPACE:4317
+
+  - it: mounts an existing ConfigMap instead of creating one
+    set:
+      configMap.create: false
+      configMap.existingName: "{{ .Release.Name }}-config"
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/configmap.yaml
+      - equal:
+          path: spec.template.spec.volumes[0].configMap.name
+          value: RELEASE-NAME-config
+        template: templates/deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: opentelemetry-collector-configmap
+            mountPath: /conf
+        template: templates/deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - --config=/conf/relay.yaml
+        template: templates/deployment.yaml
+
+  - it: does not pass or mount a config when there is no ConfigMap
+    set:
+      configMap.create: false
+      command.extraArgs:
+        - --config=env:MY_CONFIG
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/configmap.yaml
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - --config=env:MY_CONFIG
+        template: templates/deployment.yaml
+      - isNullOrEmpty:
+          path: spec.template.spec.containers[0].volumeMounts
+        template: templates/deployment.yaml
+      - isNullOrEmpty:
+          path: spec.template.spec.volumes
+        template: templates/deployment.yaml
+
+  # The checksums in this file are the SHA-256 of the ConfigMap's data, for example:
+  # printf 'data:\n  relay: from-the-user' | shasum -a 256
+  - it: does not change the checksum when only the chart version or labels change
+    template: templates/deployment.yaml
+    chart:
+      version: 9.9.9
+      appVersion: 9.9.9
+    set:
+      additionalLabels:
+        example: label
+      alternateConfig:
+        service: {}
+    asserts:
+      - equal: &checksum
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: a3e4053ab03601fcba974122d2c982fc018f044ba9d992144e6fd513401f8ae7
+
+  - it: changes the checksum when the config changes
+    template: templates/deployment.yaml
+    set:
+      alternateConfig:
+        service:
+          extensions:
+            - health_check
+    asserts:
+      - notEqual: *checksum
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/config"]
+          pattern: ^[0-9a-f]{64}$
+
+  - it: uses the checksum of the ConfigMap in existingPath
+    template: templates/deployment.yaml
+    set:
+      configMap.create: false
+      configMap.existingName: user-config
+      configMap.existingPath: extraManifests.yaml
+      extraManifests:
+        - apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: user-config
+          data:
+            relay: from-the-user
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: fbaf7dcbb61c38b15c4c2236b50d5308377dc37a5e19caff6e5e307e3e780a46
+
+  # existingTemplate is a named template of a parent chart. This chart has none that
+  # renders a ConfigMap, so the test uses the one that renders podLabels.
+  - it: uses the checksum of the ConfigMap in existingTemplate
+    template: templates/deployment.yaml
+    set:
+      configMap.create: false
+      configMap.existingName: user-config
+      configMap.existingTemplate: opentelemetry-collector.podLabels
+      podLabels:
+        data: from-the-user
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: f3c1acefe639ec6208752b6498cbe84c02b4a131bfd36125c0c408b4cb51570f
+
+  - it: does not add the checksum when it is disabled
+    template: templates/deployment.yaml
+    set:
+      enableConfigChecksumAnnotation: false
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["checksum/config"]
+
+---
+suite: ConfigMap checksum
+templates:
+  - templates/daemonset.yaml
+  - templates/statefulset.yaml
+  - templates/configmap-agent.yaml
+  - templates/configmap-statefulset.yaml
+set:
+  image.repository: my-registry/my-collector
+  alternateConfig:
+    service: {}
+tests:
+  - it: uses the checksum of the daemonset ConfigMap
+    template: templates/daemonset.yaml
+    set:
+      mode: daemonset
+    asserts:
+      - equal: &checksum
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: a3e4053ab03601fcba974122d2c982fc018f044ba9d992144e6fd513401f8ae7
+
+  - it: uses the checksum of the statefulset ConfigMap
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+    asserts:
+      - equal: *checksum
+
+  - it: does not add the checksum to a DaemonSet when it is disabled
+    template: templates/daemonset.yaml
+    set:
+      mode: daemonset
+      enableConfigChecksumAnnotation: false
+    asserts:
+      - notExists: &noChecksum
+          path: spec.template.metadata.annotations["checksum/config"]
+
+  - it: does not add the checksum to a StatefulSet when it is disabled
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+      enableConfigChecksumAnnotation: false
+    asserts:
+      - notExists: *noChecksum
+
+---
+suite: presets in each mode
+templates:
+  - templates/configmap.yaml
+  - templates/configmap-agent.yaml
+  - templates/configmap-statefulset.yaml
+set:
+  presets:
+    logsCollection:
+      enabled: true
+    hostMetrics:
+      enabled: true
+    kubeletMetrics:
+      enabled: true
+    kubernetesAttributes:
+      enabled: true
+    kubernetesObjects:
+      enabled: true
+    clusterMetrics:
+      enabled: true
+    annotationDiscovery:
+      metrics:
+        enabled: true
+    profiling:
+      enabled: true
+    resourceDetection:
+      enabled: true
+tests:
+  - it: applies every preset in daemonset mode
+    template: templates/configmap-agent.yaml
+    set:
+      mode: daemonset
+    asserts:
+      - equal: &logs
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - file_log
+            - k8sobjects
+      - equal: &metrics
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - otlp
+            - prometheus
+            - receiver_creator/metrics
+            - host_metrics
+            - kubelet_stats
+            - k8s_cluster
+      - equal: &profiles
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.profiles.receivers
+          value:
+            - profiling
+      - equal: &processors
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.traces.processors
+          value:
+            - resourcedetection/env
+            - k8s_attributes
+            - memory_limiter
+            - batch
+
+  - it: applies every preset in deployment mode
+    template: templates/configmap.yaml
+    set:
+      mode: deployment
+      presets.kubernetesEvents.enabled: true
+      presets.kubernetesEvents.useK8sEventsReceiver: true
+    asserts:
+      - equal: &logsWithEvents
+          <<: *logs
+          value:
+            - otlp
+            - file_log
+            - k8s_events
+            - k8sobjects
+      - equal: *metrics
+      - equal: *profiles
+      - equal: *processors
+
+  - it: applies every preset in statefulset mode
+    template: templates/configmap-statefulset.yaml
+    set:
+      mode: statefulset
+      presets.kubernetesEvents.enabled: true
+      presets.kubernetesEvents.useK8sEventsReceiver: true
+    asserts:
+      - equal: *logsWithEvents
+      - equal: *metrics
+      - equal: *profiles
+      - equal: *processors
