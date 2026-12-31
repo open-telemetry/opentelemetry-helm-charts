@@ -459,3 +459,33 @@ tests:
       - notExists:
           path: metadata.annotations
         template: templates/serviceaccount.yaml
+
+  - it: does not create a ServiceAccount for the kubeletMetrics preset when serviceAccount.create is false
+    template: templates/serviceaccount.yaml
+    set:
+      mode: daemonset
+      serviceAccount.create: false
+      serviceAccount.name: my-account
+      presets.kubeletMetrics.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: does not create a ServiceAccount for the kubernetesObjects preset when serviceAccount.create is false
+    template: templates/serviceaccount.yaml
+    set:
+      serviceAccount.create: false
+      serviceAccount.name: my-account
+      presets.kubernetesObjects.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: creates a ServiceAccount when serviceAccount.create is true and a preset is enabled
+    template: templates/serviceaccount.yaml
+    set:
+      serviceAccount.create: true
+      presets.kubernetesObjects.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
