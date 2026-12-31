@@ -332,6 +332,23 @@ tests:
             - batch
             - k8sattributes
 
+  - it: associates profiles by container ID first when user config uses the deprecated name
+    set:
+      presets.profiling.enabled: true
+      config.processors.k8sattributes.pod_association:
+        - sources:
+            - from: connection
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.pod_association
+          value:
+            - sources:
+                - from: resource_attribute
+                  name: container.id
+            - sources:
+                - from: connection
 ---
 suite: presets.kubernetesAttributes in deployment mode
 templates:

@@ -433,11 +433,13 @@ exporters:
 
 {{- define "opentelemetry-collector.applyKubernetesAttributesConfig" -}}
 {{- $processorName := "k8sattributes" }}
+{{- $config := .config }}
 {{- if .rewriteDeprecatedComponentNames }}
 {{- $processorName = "k8s_attributes" }}
+{{- $config = include "opentelemetry-collector.rewriteDeprecatedComponentNames" (dict "config" $config) | fromYaml }}
 {{- end }}
 {{- $values := .Values.Values }}
-{{- $config := mustMergeOverwrite (include "opentelemetry-collector.kubernetesAttributesConfig" (dict "Values" $values "rewriteDeprecatedComponentNames" .rewriteDeprecatedComponentNames) | fromYaml) .config }}
+{{- $config = mustMergeOverwrite (include "opentelemetry-collector.kubernetesAttributesConfig" (dict "Values" $values "rewriteDeprecatedComponentNames" .rewriteDeprecatedComponentNames) | fromYaml) $config }}
 {{- if $config.service.pipelines.logs }}
   {{- $config = mustMergeOverwrite (dict "service" (dict "pipelines" (dict "logs" (dict "processors" list)))) $config }}
   {{- if not (or (has "k8sattributes" $config.service.pipelines.logs.processors) (has "k8s_attributes" $config.service.pipelines.logs.processors)) }}
