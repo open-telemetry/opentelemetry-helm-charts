@@ -116,7 +116,9 @@ attributes:
 {{- if $config.service.pipelines.metrics }}
 {{- $_ := set $config.service.pipelines.metrics "receivers" (mustWithout $config.service.pipelines.metrics.receivers "prometheus") }}
 {{- end }}
+{{- if $config.service.telemetry.metrics }}
 {{- $_ := unset $config.service.telemetry.metrics "readers" }}
+{{- end }}
 {{- $_ := set $config.service "telemetry" (mustMerge $config.service.telemetry (include "opentelemetry-collector.otelsdkotlp.metrics" . | fromYaml)) }}
 {{- end }}
 {{- if .Values.internalTelemetryViaOTLP.logs.enabled }}
