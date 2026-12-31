@@ -251,3 +251,15 @@ tests:
     asserts:
       - notExists:
           path: spec.ports
+
+  - it: creates the Service that an HTTPRoute routes to in daemonset mode
+    template: templates/service.yaml
+    set:
+      mode: daemonset
+      httproute.enabled: true
+      httproute.rules:
+        - backendRefs:
+            - port: 4318
+    asserts:
+      - hasDocuments:
+          count: 1
