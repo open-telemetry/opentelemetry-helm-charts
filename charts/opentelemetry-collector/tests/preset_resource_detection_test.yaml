@@ -198,6 +198,56 @@ tests:
             - batch
             - resourcedetection/env
 
+  - it: keeps the EKS settings the user chose
+    set:
+      presets.resourceDetection.eks.enabled: true
+      config.processors.resourcedetection/env:
+        timeout: 5s
+        eks:
+          resource_attributes:
+            k8s.cluster.name:
+              enabled: false
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].timeout
+          value: 5s
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].eks.resource_attributes["k8s.cluster.name"].enabled
+          value: false
+
+  - it: keeps the AKS settings the user chose
+    set:
+      presets.resourceDetection.aks.enabled: true
+      config.processors.resourcedetection/env:
+        aks:
+          resource_attributes:
+            k8s.cluster.name:
+              enabled: false
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].aks.resource_attributes["k8s.cluster.name"].enabled
+          value: false
+
+  - it: keeps the GCP settings the user chose
+    set:
+      presets.resourceDetection.gcp.enabled: true
+      config.processors.resourcedetection/env:
+        gcp:
+          resource_attributes:
+            k8s.cluster.name:
+              enabled: false
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/env"].gcp.resource_attributes["k8s.cluster.name"].enabled
+          value: false
 ---
 suite: presets.resourceDetection with one detector in daemonset mode
 templates:

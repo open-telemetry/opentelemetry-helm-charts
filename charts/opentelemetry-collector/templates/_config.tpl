@@ -788,17 +788,17 @@ extensions:
 {{- end }}
 {{- if .Values.Values.presets.resourceDetection.aks.enabled }}
 {{- $aksConfig := include "opentelemetry-collector.resourceDetectionAksDetectorConfig" . | fromYaml }}
-{{- $resourceDetectionProcessor = mustMergeOverwrite $resourceDetectionProcessor $aksConfig }}
+{{- $resourceDetectionProcessor = mustMergeOverwrite $aksConfig $resourceDetectionProcessor }}
 {{- $detectors = append $detectors "aks" | uniq }}
 {{- end }}
 {{- if .Values.Values.presets.resourceDetection.eks.enabled }}
 {{- $eksConfig := include "opentelemetry-collector.resourceDetectionEksDetectorConfig" . | fromYaml }}
-{{- $resourceDetectionProcessor = mustMergeOverwrite $resourceDetectionProcessor $eksConfig }}
+{{- $resourceDetectionProcessor = mustMergeOverwrite $eksConfig $resourceDetectionProcessor }}
 {{- $detectors = append $detectors "eks" | uniq }}
 {{- end }}
 {{- if .Values.Values.presets.resourceDetection.gcp.enabled }}
 {{- $gcpConfig := include "opentelemetry-collector.resourceDetectionGcpDetectorConfig" . | fromYaml }}
-{{- $resourceDetectionProcessor = mustMergeOverwrite $resourceDetectionProcessor $gcpConfig }}
+{{- $resourceDetectionProcessor = mustMergeOverwrite $gcpConfig $resourceDetectionProcessor }}
 {{- $detectors = append $detectors "gcp" | uniq }}
 {{- end }}
 {{- $_ := set $resourceDetectionProcessor "detectors" $detectors }}
