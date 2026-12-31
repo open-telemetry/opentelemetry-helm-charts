@@ -90,6 +90,50 @@ tests:
           path: spec.scrapeProtocols
           value: *scrapeProtocols
 
+  - it: adds relabelings to every ServiceMonitor endpoint
+    template: templates/servicemonitor.yaml
+    set:
+      serviceMonitor:
+        enabled: true
+        metricsEndpoints:
+          - port: metrics
+          - port: other
+        relabelings:
+          - action: labeldrop
+            regex: pod
+        metricRelabelings:
+          - action: labeldrop
+            regex: pod
+    asserts:
+      - exists:
+          path: spec.endpoints[0].relabelings
+      - exists:
+          path: spec.endpoints[0].metricRelabelings
+
+  - it: keeps the relabelings that an endpoint sets itself
+    set:
+      serviceMonitor:
+        metricsEndpoints:
+          - port: metrics
+            relabelings: &ownRelabelings
+              - action: labeldrop
+                regex: own
+          - port: other
+            metricRelabelings: *ownRelabelings
+        relabelings: &sharedRelabelings
+          - action: labeldrop
+            regex: shared
+        metricRelabelings: *sharedRelabelings
+    asserts:
+      - equal:
+          path: spec.endpoints
+          value:
+            - port: metrics
+              relabelings: *ownRelabelings
+              metricRelabelings: *sharedRelabelings
+            - port: other
+              relabelings: *sharedRelabelings
+              metricRelabelings: *ownRelabelings
 ---
 suite: PodMonitor
 templates:
