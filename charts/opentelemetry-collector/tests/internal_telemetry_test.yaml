@@ -237,6 +237,17 @@ tests:
           parse: yaml
           innerPath: service.telemetry.metrics.readers[0].pull
 
+  - it: sends metrics over OTLP when the user cleared the metrics telemetry
+    template: templates/configmap.yaml
+    set:
+      config.service.telemetry.metrics: null
+      internalTelemetryViaOTLP.endpoint: http://shared:4318
+      internalTelemetryViaOTLP.metrics.enabled: true
+    asserts:
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.metrics.readers[0].periodic
 ---
 suite: telemetry.resourceAttributes
 templates:
