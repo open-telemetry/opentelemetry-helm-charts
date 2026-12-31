@@ -6,7 +6,7 @@ metadata:
   namespace: default
   name: example-opentelemetry-target-allocator-ta
   labels:
-    helm.sh/chart: opentelemetry-target-allocator-0.165.1
+    helm.sh/chart: opentelemetry-target-allocator-0.165.2
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/part-of: opentelemetry-target-allocator
     app.kubernetes.io/version: "0.165.0"
@@ -21,9 +21,9 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 2274ff74ce78eb2d141f95e361405cd0d166ab8246b7b29948b7ecc7b1c8b492
+        checksum/config: 20b90109b986e66ed4cd7ea4a951de2a0442759758925a04674eaa706d818c71
       labels:
-        helm.sh/chart: opentelemetry-target-allocator-0.165.1
+        helm.sh/chart: opentelemetry-target-allocator-0.165.2
         app.kubernetes.io/managed-by: Helm
         app.kubernetes.io/part-of: opentelemetry-target-allocator
         app.kubernetes.io/version: "0.165.0"
@@ -32,9 +32,21 @@ spec:
     spec:
       serviceAccountName: example-opentelemetry-target-allocator-ta
       automountServiceAccountToken: false
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: targetallocator
           image: ghcr.io/open-telemetry/opentelemetry-operator/target-allocator:0.165.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
           ports:
             - containerPort: 8080
               name: http-port

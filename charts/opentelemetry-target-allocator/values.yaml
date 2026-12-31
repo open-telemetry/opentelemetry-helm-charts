@@ -76,6 +76,21 @@ targetAllocator:
     #   cpu: 100m
     #   memory: 64Mi
 
+  # The image already runs as the non-root user 65532 (USER in its Dockerfile), but
+  # policy engines and scanners (Pod Security Admission "restricted", Kyverno,
+  # Gatekeeper, Trivy, Checkov, kube-score, ...) only inspect the pod spec and flag
+  # any workload that does not explicitly declare runAsNonRoot and a hardened
+  # container securityContext. Declaring it also makes the kubelet refuse to start
+  # the container if an overridden image ever runs as root.
+  # -- Container-level security context for the target allocator container
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
   # -- liveness probe configuration
   # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
   livenessProbe:
@@ -113,6 +128,17 @@ targetAllocator:
   #       secretKeyRef:
   #         name: my-secret
   #         key: my-key
+
+# runAsNonRoot is set explicitly even though the image already runs as UID 65532,
+# see the comment on targetAllocator.securityContext.
+# -- Pod-level security context for the target allocator pod
+# Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
 
 # -- Affinity for the target allocator pod
 affinity: {}

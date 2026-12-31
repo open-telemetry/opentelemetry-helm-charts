@@ -1,6 +1,10 @@
 {{- define "helper.pod" -}}
 serviceAccountName: {{ template "helper.targetAllocatorServiceAccountName" . }}
 automountServiceAccountToken: false
+{{- with .Values.podSecurityContext }}
+securityContext:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
 {{- with .Values.priorityClassName }}
 priorityClassName: {{ . | quote }}
 {{- end }}
@@ -23,6 +27,10 @@ topologySpreadConstraints:
 containers:
   - name: targetallocator
     image: {{ template "helper.dockerImageName" . }}
+    {{- with .Values.targetAllocator.securityContext }}
+    securityContext:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
     ports:
       - containerPort: 8080
         name: http-port
