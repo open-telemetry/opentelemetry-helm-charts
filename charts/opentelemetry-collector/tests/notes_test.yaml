@@ -1,0 +1,486 @@
+suite: NOTES.txt
+templates:
+  - templates/NOTES.txt
+set:
+  mode: deployment
+  image.repository: my-registry/my-collector
+tests:
+  - it: renders with only the required values
+    asserts:
+      - notFailedTemplate: {}
+      - notMatchRegexRaw:
+          pattern: \[DEPRECATION\]
+
+  - it: fails when image.repository is not set
+    set:
+      image.repository: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "'image.repository' must be set"
+
+  - it: fails when mode is not set
+    set:
+      mode: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "'mode' must be set"
+
+  - it: fails when dnsPolicy is None without dnsConfig
+    set:
+      dnsPolicy: None
+    asserts:
+      - failedTemplate:
+          errorPattern: dnsConfig should be provided when dnsPolicy is None
+
+  - it: allows dnsPolicy None with dnsConfig
+    set:
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 192.0.2.1
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: fails when no health check extension is enabled
+    set:
+      config.service.extensions:
+        - pprof
+    asserts:
+      - failedTemplate:
+          errorPattern: requires that the health_check extension or the healthcheckv2 extension
+
+  - it: allows healthcheckv2 in place of health_check
+    set:
+      config.service.extensions:
+        - healthcheckv2
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: fails when configMap.existingName is set and configMap.create is true
+    set:
+      configMap.existingName: my-config
+    asserts:
+      - failedTemplate:
+          errorPattern: Cannot set configMap.existingName when configMap.create is true
+
+  - it: fails when configMap.existingPath is set and configMap.create is true
+    set:
+      configMap.existingPath: my-config.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: Cannot set configMap.existingPath when configMap.create is true
+
+  - it: fails when configMap.existingTemplate is set and configMap.create is true
+    set:
+      configMap.existingTemplate: my-template
+    asserts:
+      - failedTemplate:
+          errorPattern: Cannot set configMap.existingTemplate when configMap.create is true
+
+  - it: allows an existing ConfigMap when configMap.create is false
+    set:
+      configMap.create: false
+      configMap.existingName: my-config
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: fails when internal traces are enabled without an endpoint
+    set:
+      internalTelemetryViaOTLP.traces.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: must be set when internalTelemetryViaOTLP.traces.enabled is true
+
+  - it: fails when internal metrics are enabled without an endpoint
+    set:
+      internalTelemetryViaOTLP.metrics.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: must be set when internalTelemetryViaOTLP.metrics.enabled is true
+
+  - it: fails when internal logs are enabled without an endpoint
+    set:
+      internalTelemetryViaOTLP.logs.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: must be set when internalTelemetryViaOTLP.logs.enabled is true
+
+  - it: allows internal telemetry with a shared endpoint
+    set:
+      internalTelemetryViaOTLP:
+        endpoint: http://localhost:4318
+        traces:
+          enabled: true
+        metrics:
+          enabled: true
+        logs:
+          enabled: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: allows internal telemetry with an endpoint for each signal
+    set:
+      internalTelemetryViaOTLP:
+        traces:
+          enabled: true
+          endpoint: http://traces:4318
+        metrics:
+          enabled: true
+          endpoint: http://metrics:4318
+        logs:
+          enabled: true
+          endpoint: http://logs:4318
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: fails when multiple replicas collect cluster metrics without leader election
+    set:
+      replicaCount: 2
+      presets.clusterMetrics.enabled: true
+      presets.clusterMetrics.disableLeaderElection: true
+    asserts:
+      - failedTemplate:
+          errorPattern: requires leader election when replicaCount is greater than one
+
+  - it: allows a single replica to collect cluster metrics without leader election
+    set:
+      presets.clusterMetrics.enabled: true
+      presets.clusterMetrics.disableLeaderElection: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: allows autoscaling with a single replica to collect cluster metrics without leader election
+    set:
+      presets.clusterMetrics.enabled: true
+      presets.clusterMetrics.disableLeaderElection: true
+      autoscaling.enabled: true
+      autoscaling.maxReplicas: 1
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: fails when logsCollection and annotationDiscovery.logs are both enabled
+    set:
+      presets.logsCollection.enabled: true
+      presets.annotationDiscovery.logs.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: logsCollection and annotationDiscovery.logs are mutually exclusive
+
+  - it: allows logsCollection with annotationDiscovery.metrics
+    set:
+      presets.logsCollection.enabled: true
+      presets.annotationDiscovery.metrics.enabled: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: fails when two presets collect events
+    set:
+      presets.kubernetesEvents.enabled: true
+      presets.kubernetesObjects.enabled: true
+      presets.kubernetesObjects.events.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: presets.kubernetesEvents and presets.kubernetesObjects.events are mutually exclusive
+
+  - it: allows kubernetesEvents with kubernetesObjects when only one collects events
+    set:
+      presets.kubernetesEvents.enabled: true
+      presets.kubernetesObjects.enabled: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: fails when profiling uses a community image without the profiling receiver
+    set:
+      image.repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      presets.profiling.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: community distribution that does not include the profiling receiver
+
+  - it: allows profiling with the ebpf-profiler image
+    set:
+      image.repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-ebpf-profiler
+      presets.profiling.enabled: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: allows profiling with a custom image
+    set:
+      presets.profiling.enabled: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: fails when profiling is enabled with runAsNonRoot
+    set:
+      presets.profiling.enabled: true
+      podSecurityContext.runAsNonRoot: true
+    asserts:
+      - failedTemplate:
+          errorPattern: podSecurityContext.runAsNonRoot is true
+
+  - it: warns that deprecated names were rewritten
+    values:
+      - ../ci/deprecated-otlp-exporters-values.yaml
+    asserts:
+      - matchRegexRaw:
+          pattern: Exporter 'otlp' has been renamed to 'otlp_grpc'\. Your config has been automatically rewritten
+      - matchRegexRaw:
+          pattern: Exporter 'otlphttp' has been renamed to 'otlp_http'\. Your config has been automatically rewritten
+      - matchRegexRaw:
+          pattern: Pipeline 'traces' references renamed exporter 'otlp'\. It has been automatically rewritten
+
+  - it: warns about deprecated names without claiming a rewrite when rewriting is disabled
+    values:
+      - ../ci/deprecated-otlp-exporters-no-rewrite-values.yaml
+    asserts:
+      - matchRegexRaw:
+          pattern: Exporter 'otlp' has been renamed to 'otlp_grpc'\. Please update
+      - matchRegexRaw:
+          pattern: Pipeline 'traces' references renamed exporter 'otlp'\. Please update
+      - notMatchRegexRaw:
+          pattern: automatically rewritten
+
+  - it: does not warn about current exporter names
+    values:
+      - ../ci/deprecated-otlp-exporters-no-warning-values.yaml
+    asserts:
+      - notMatchRegexRaw:
+          pattern: \[DEPRECATION\]
+
+  - it: does not warn about current processor names
+    values:
+      - ../ci/deprecated-k8sattributes-no-warning-values.yaml
+    asserts:
+      - notMatchRegexRaw:
+          pattern: \[DEPRECATION\]
+
+  - it: warns that deprecated receivers and processors were rewritten
+    set: &deprecatedReceiversAndProcessors
+      config:
+        receivers:
+          hostmetrics:
+            scrapers:
+              cpu: {}
+          filelog/app:
+            include:
+              - /var/log/app.log
+        processors:
+          k8sattributes/pods: {}
+        service:
+          pipelines:
+            metrics:
+              receivers:
+                - hostmetrics
+            logs:
+              receivers:
+                - filelog/app
+              processors:
+                - k8sattributes/pods
+    asserts:
+      - matchRegexRaw:
+          pattern: Receiver 'hostmetrics' has been renamed to 'host_metrics'\. Your config has been automatically rewritten
+      - matchRegexRaw:
+          pattern: Pipeline 'metrics' references renamed receiver 'hostmetrics'\. It has been automatically rewritten
+      - matchRegexRaw:
+          pattern: Receiver 'filelog' has been renamed to 'file_log'\. Your config has been automatically rewritten
+      - matchRegexRaw:
+          pattern: Pipeline 'logs' references renamed receiver 'filelog'\. It has been automatically rewritten
+      - matchRegexRaw:
+          pattern: Processor 'k8sattributes' has been renamed to 'k8s_attributes'\. Your config has been automatically rewritten
+      - matchRegexRaw:
+          pattern: Pipeline 'logs' references renamed processor 'k8sattributes'\. It has been automatically rewritten
+      - notMatchRegexRaw:
+          pattern: kubeletstats
+
+  - it: warns about deprecated receivers and processors when rewriting is disabled
+    set:
+      <<: *deprecatedReceiversAndProcessors
+      rewriteDeprecatedComponentNames: false
+    asserts:
+      - matchRegexRaw:
+          pattern: Receiver 'hostmetrics' has been renamed to 'host_metrics'\. Please update
+      - matchRegexRaw:
+          pattern: Pipeline 'metrics' references renamed receiver 'hostmetrics'\. Please update
+      - matchRegexRaw:
+          pattern: Processor 'k8sattributes' has been renamed to 'k8s_attributes'\. Please update
+      - matchRegexRaw:
+          pattern: Pipeline 'logs' references renamed processor 'k8sattributes'\. Please update
+      - notMatchRegexRaw:
+          pattern: automatically rewritten
+
+  - it: warns about a deprecated exporter that only a pipeline references
+    set:
+      config.service.pipelines.traces.exporters:
+        - otlphttp/backend
+    asserts:
+      - matchRegexRaw:
+          pattern: Pipeline 'traces' references renamed exporter 'otlphttp'
+      - notMatchRegexRaw:
+          pattern: Exporter 'otlphttp' has been renamed
+
+  - it: warns that a deprecated detector was rewritten
+    set:
+      presets.resourceDetection.k8snode.enabled: true
+    asserts:
+      - matchRegexRaw:
+          pattern: Detector 'k8snode' has been renamed to 'k8s_api'\. Your config has been automatically rewritten
+
+  - it: warns about a deprecated detector when rewriting is disabled
+    set:
+      presets.resourceDetection.k8snode.enabled: true
+      rewriteDeprecatedComponentNames: false
+    asserts:
+      - matchRegexRaw:
+          pattern: Detector 'k8snode' has been renamed to 'k8s_api'\. Please switch
+      - notMatchRegexRaw:
+          pattern: automatically rewritten
+
+  - it: does not warn when the recommended settings are used
+    set:
+      resources.limits.memory: 1Gi
+      presets.profiling.enabled: true
+    asserts:
+      - notMatchRegexRaw:
+          pattern: \[WARNING\]
+
+  - it: warns when no resources are set
+    set:
+      useGOMEMLIMIT: false
+    asserts:
+      - matchRegexRaw:
+          pattern: No resource limits or requests were set
+      - notMatchRegexRaw:
+          pattern: '"useGOMEMLIMIT" is enabled'
+
+  - it: warns when GOMEMLIMIT cannot be set without a memory limit
+    set:
+      resources.limits.cpu: 100m
+    asserts:
+      - matchRegexRaw:
+          pattern: '"useGOMEMLIMIT" is enabled but memory limits have not been supplied'
+      - notMatchRegexRaw:
+          pattern: No resource limits or requests were set
+
+  - it: warns that the config is not used without a ConfigMap
+    set:
+      configMap.create: false
+    asserts:
+      - matchRegexRaw:
+          pattern: '"config" will not take effect'
+
+  - it: warns when a daemonset's Service sends traffic to other nodes
+    set:
+      mode: daemonset
+      service.internalTrafficPolicy: Cluster
+    asserts:
+      - matchRegexRaw: &internalTrafficPolicyWarning
+          pattern: Setting internalTrafficPolicy to 'Cluster' on Daemonset is not recommended
+
+  - it: does not warn when a deployment's Service sends traffic to other nodes
+    set:
+      service.internalTrafficPolicy: Cluster
+    asserts:
+      - notMatchRegexRaw: *internalTrafficPolicyWarning
+
+  - it: warns that a custom securityContext replaces the profiler's privileges
+    set:
+      presets.profiling.enabled: true
+      securityContext.runAsUser: 0
+    asserts:
+      - matchRegexRaw:
+          pattern: presets.profiling is enabled with a custom securityContext
+
+  - it: accepts statefulset mode
+    set:
+      mode: statefulset
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: fails when multiple replicas of a statefulset collect cluster metrics without leader election
+    set:
+      mode: statefulset
+      replicaCount: 2
+      presets.clusterMetrics.enabled: true
+      presets.clusterMetrics.disableLeaderElection: true
+    asserts:
+      - failedTemplate:
+          errorPattern: requires leader election when replicaCount is greater than one
+
+  - it: ignores replicaCount in daemonset mode
+    set:
+      mode: daemonset
+      replicaCount: 2
+      presets.clusterMetrics.enabled: true
+      presets.clusterMetrics.disableLeaderElection: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: fails when profiling uses the bare name of a community image
+    set:
+      image.repository: opentelemetry-collector-k8s
+      presets.profiling.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: community distribution that does not include the profiling receiver
+
+  - it: checks the profiling requirements only when profiling is enabled
+    set:
+      image.repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      podSecurityContext.runAsNonRoot: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: allows multiple replicas to collect cluster metrics with leader election
+    set:
+      replicaCount: 2
+      presets.clusterMetrics.enabled: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: allows multiple replicas without leader election when cluster metrics are not collected
+    set:
+      replicaCount: 2
+      presets.clusterMetrics.disableLeaderElection: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: allows configMap.existingPath when configMap.create is false
+    set:
+      configMap.create: false
+      configMap.existingPath: extraManifests.yaml
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: allows configMap.existingTemplate when configMap.create is false
+    set:
+      configMap.create: false
+      configMap.existingTemplate: my-chart.config
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: does not warn about a daemonset's Service that keeps traffic on the node
+    set:
+      mode: daemonset
+      service.enabled: true
+    asserts:
+      - notMatchRegexRaw: *internalTrafficPolicyWarning
+
+  - it: allows annotationDiscovery.logs without logsCollection
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: allows kubernetesObjects to collect events without kubernetesEvents
+    set:
+      presets.kubernetesObjects.enabled: true
+      presets.kubernetesObjects.events.enabled: true
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: allows kubernetesEvents when kubernetesObjects is disabled
+    set:
+      presets.kubernetesEvents.enabled: true
+      presets.kubernetesObjects.events.enabled: true
+    asserts:
+      - notFailedTemplate: {}

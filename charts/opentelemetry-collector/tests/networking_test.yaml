@@ -1,0 +1,259 @@
+suite: Ingress
+templates:
+  - templates/ingress.yaml
+tests:
+  - it: is not created by default
+    set:
+      mode: deployment
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: creates an Ingress for each of the additionalIngresses
+    values:
+      - ../ci/multiple-ingress-values.yaml
+    asserts:
+      - hasDocuments:
+          count: 3
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-opentelemetry-collector
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-opentelemetry-collector-additional-basic
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-opentelemetry-collector-additional-advanced
+        documentIndex: 2
+
+  - it: does not share settings between the ingresses
+    values:
+      - ../ci/multiple-ingress-values.yaml
+    asserts:
+      - equal:
+          path: spec.ingressClassName
+          value: nginx
+        documentIndex: 0
+      - notExists:
+          path: spec.tls
+        documentIndex: 0
+      - notExists:
+          path: spec.ingressClassName
+        documentIndex: 1
+      - notExists:
+          path: metadata.annotations
+        documentIndex: 1
+      - equal:
+          path: metadata.annotations
+          value:
+            test.io/ingress: additional-advanced
+        documentIndex: 2
+      - equal:
+          path: spec.tls
+          value:
+            - secretName: somesecret
+              hosts:
+                - additional-advanced.example.com
+        documentIndex: 2
+
+  - it: routes every path to the Service and renders templates in the hosts
+    set:
+      mode: deployment
+      ingress:
+        enabled: true
+        annotations:
+          example: "{{ .Release.Name }}-annotation"
+        hosts:
+          - host: "{{ .Release.Name }}.example.com"
+            paths:
+              - path: /v1/traces
+                pathType: Prefix
+                port: 4318
+              - path: /api/v2/spans
+                pathType: Exact
+                port: 9411
+        tls:
+          - hosts:
+              - "{{ .Release.Name }}.example.com"
+    asserts:
+      - equal:
+          path: metadata.annotations.example
+          value: RELEASE-NAME-annotation
+      - equal:
+          path: spec.rules
+          value:
+            - host: RELEASE-NAME.example.com
+              http:
+                paths:
+                  - path: /v1/traces
+                    pathType: Prefix
+                    backend:
+                      service:
+                        name: RELEASE-NAME-opentelemetry-collector
+                        port:
+                          number: 4318
+                  - path: /api/v2/spans
+                    pathType: Exact
+                    backend:
+                      service:
+                        name: RELEASE-NAME-opentelemetry-collector
+                        port:
+                          number: 9411
+      - equal:
+          path: spec.tls
+          value:
+            - hosts:
+                - RELEASE-NAME.example.com
+
+---
+suite: HTTPRoute
+templates:
+  - templates/httproute.yaml
+set:
+  mode: deployment
+tests:
+  - it: is not created by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: routes to the Service unless the user chose another backend
+    set:
+      httproute:
+        enabled: true
+        annotations:
+          example: "{{ .Release.Name }}-annotation"
+        hostnames:
+          - "{{ .Release.Name }}.example.com"
+        rules:
+          - backendRefs:
+              - port: 4318
+                weight: 90
+              - name: other-collector
+                port: 4319
+            matches: &matches
+              - path:
+                  type: PathPrefix
+                  value: /v1/traces
+            filters: &filters
+              - type: RequestHeaderModifier
+                requestHeaderModifier:
+                  remove:
+                    - x-example
+          - backendRefs:
+              - port: 9411
+    asserts:
+      - equal:
+          path: apiVersion
+          value: gateway.networking.k8s.io/v1
+      - equal:
+          path: metadata.annotations.example
+          value: RELEASE-NAME-annotation
+      - equal:
+          path: spec
+          value:
+            hostnames:
+              - RELEASE-NAME.example.com
+            rules:
+              - backendRefs:
+                  - name: RELEASE-NAME-opentelemetry-collector
+                    port: 4318
+                    weight: 90
+                  - name: other-collector
+                    port: 4319
+                matches: *matches
+                filters: *filters
+              - backendRefs:
+                  - name: RELEASE-NAME-opentelemetry-collector
+                    port: 9411
+
+  - it: uses the apiVersion the user chose
+    set:
+      httproute.enabled: true
+      httproute.apiVersion: gateway.networking.k8s.io/v1beta1
+    asserts:
+      - equal:
+          path: apiVersion
+          value: gateway.networking.k8s.io/v1beta1
+
+---
+suite: NetworkPolicy
+templates:
+  - templates/networkpolicy.yaml
+set:
+  mode: deployment
+tests:
+  - it: is not created by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: allows traffic from anywhere to only the enabled ports
+    set:
+      networkPolicy.enabled: true
+      ports:
+        otlp-http:
+          enabled: false
+        jaeger-compact:
+          enabled: true
+        jaeger-thrift:
+          enabled: false
+        jaeger-grpc:
+          enabled: false
+        zipkin:
+          enabled: false
+    asserts:
+      - equal:
+          path: spec
+          value:
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: opentelemetry-collector
+                app.kubernetes.io/instance: RELEASE-NAME
+                component: standalone-collector
+            ingress:
+              - ports:
+                  - port: 6831
+                    protocol: UDP
+                  - port: 4317
+                    protocol: TCP
+
+  - it: limits the sources and adds the user's rules
+    set:
+      networkPolicy:
+        enabled: true
+        annotations:
+          example: "{{ .Release.Name }}-annotation"
+        allowIngressFrom:
+          - podSelector:
+              matchLabels:
+                app: "{{ .Release.Name }}-app"
+        extraIngressRules:
+          - from:
+              - ipBlock:
+                  cidr: 192.0.2.0/24
+        egressRules: &egressRules
+          - ports:
+              - port: 4317
+                protocol: TCP
+    asserts:
+      - equal:
+          path: metadata.annotations.example
+          value: RELEASE-NAME-annotation
+      - equal:
+          path: spec.ingress[0].from
+          value:
+            - podSelector:
+                matchLabels:
+                  app: RELEASE-NAME-app
+      - equal:
+          path: spec.ingress[1]
+          value:
+            from:
+              - ipBlock:
+                  cidr: 192.0.2.0/24
+      - equal:
+          path: spec.egress
+          value: *egressRules

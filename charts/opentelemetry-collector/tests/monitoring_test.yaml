@@ -1,0 +1,203 @@
+suite: ServiceMonitor
+templates:
+  - templates/servicemonitor.yaml
+set:
+  mode: deployment
+  serviceMonitor.enabled: true
+tests:
+  - it: is not created by default
+    set:
+      serviceMonitor.enabled: false
+    asserts:
+      - hasDocuments: &notCreated
+          count: 0
+
+  - it: is not created without endpoints
+    set:
+      serviceMonitor.metricsEndpoints: []
+    asserts:
+      - hasDocuments: *notCreated
+
+  - it: is not created when there is no Service to select
+    set:
+      mode: daemonset
+    asserts:
+      - hasDocuments: *notCreated
+
+  - it: selects the Service and leaves optional settings to Prometheus
+    set:
+      mode: daemonset
+      service.enabled: true
+    asserts:
+      - equal:
+          path: spec
+          value:
+            selector:
+              matchLabels:
+                app.kubernetes.io/name: opentelemetry-collector
+                app.kubernetes.io/instance: RELEASE-NAME
+                component: agent-collector
+            endpoints:
+              - port: metrics
+
+  - it: keeps histogram settings that are false
+    set:
+      serviceMonitor:
+        scrapeNativeHistograms: false
+        scrapeClassicHistograms: false
+        convertClassicHistogramsToNHCB: false
+    asserts:
+      - equal:
+          path: spec.scrapeNativeHistograms
+          value: false
+      - equal:
+          path: spec.scrapeClassicHistograms
+          value: false
+      - equal:
+          path: spec.convertClassicHistogramsToNHCB
+          value: false
+
+  - it: adds relabelings to the endpoint
+    set:
+      serviceMonitor:
+        extraLabels:
+          release: "{{ .Release.Name }}-prometheus"
+        relabelings: &relabelings
+          - action: labeldrop
+            regex: pod
+        metricRelabelings: &metricRelabelings
+          - action: drop
+            sourceLabels:
+              - __name__
+            regex: go_.*
+        sampleLimit: 1000
+        scrapeProtocols: &scrapeProtocols
+          - PrometheusProto
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: RELEASE-NAME-prometheus
+      - equal:
+          path: spec.endpoints
+          value:
+            - port: metrics
+              relabelings: *relabelings
+              metricRelabelings: *metricRelabelings
+      - equal:
+          path: spec.sampleLimit
+          value: 1000
+      - equal:
+          path: spec.scrapeProtocols
+          value: *scrapeProtocols
+
+---
+suite: PodMonitor
+templates:
+  - templates/podmonitor.yaml
+set:
+  mode: daemonset
+  podMonitor.enabled: true
+tests:
+  - it: is not created by default
+    set:
+      podMonitor.enabled: false
+    asserts:
+      - hasDocuments: &notCreated
+          count: 0
+
+  - it: is not created without endpoints
+    set:
+      podMonitor.metricsEndpoints: []
+    asserts:
+      - hasDocuments: *notCreated
+
+  - it: selects the pods
+    set:
+      podMonitor.extraLabels:
+        release: "{{ .Release.Name }}-prometheus"
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: RELEASE-NAME-prometheus
+      - equal:
+          path: spec
+          value:
+            selector:
+              matchLabels:
+                app.kubernetes.io/name: opentelemetry-collector
+                app.kubernetes.io/instance: RELEASE-NAME
+                component: agent-collector
+            podMetricsEndpoints:
+              - port: metrics
+
+---
+suite: PrometheusRule
+templates:
+  - templates/prometheusrule.yaml
+set:
+  mode: deployment
+  prometheusRule.enabled: true
+tests:
+  - it: is not created by default
+    set:
+      prometheusRule.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: contains only the user's groups when the default rules are disabled
+    set:
+      prometheusRule.extraLabels:
+        release: "{{ .Release.Name }}-prometheus"
+      prometheusRule.groups: &groups
+        - name: example
+          rules:
+            - alert: Example
+              expr: up == 0
+    asserts:
+      - equal:
+          path: metadata.labels.release
+          value: RELEASE-NAME-prometheus
+      - equal:
+          path: spec.groups
+          value: *groups
+
+  - it: adds the default rules after the user's groups
+    set:
+      prometheusRule.groups: *groups
+      prometheusRule.defaultRules.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.groups
+          count: 2
+      - equal:
+          path: spec.groups[0].name
+          value: example
+      - equal:
+          path: spec.groups[1].name
+          value: collectorRules
+      - equal:
+          path: spec.groups[1].rules[0].labels
+          value:
+            severity: critical
+      # The chart must not evaluate the templates that Prometheus evaluates.
+      - equal:
+          path: spec.groups[1].rules[0].annotations.description
+          value: "The {{ $labels.receiver }} receiver is dropping spans at a rate of {{ humanize $value }} per second "
+
+  - it: adds the additional labels and annotations to every default rule
+    set:
+      prometheusRule.defaultRules:
+        enabled: true
+        additionalRuleLabels:
+          team: observability
+        additionalRuleAnnotations:
+          dashboard: https://example.com
+    asserts:
+      - lengthEqual:
+          path: spec.groups[0].rules
+          count: 10
+      - notExists:
+          path: spec.groups[0].rules[?(!@.labels.team)]
+      - notExists:
+          path: spec.groups[0].rules[?(!@.annotations.dashboard)]

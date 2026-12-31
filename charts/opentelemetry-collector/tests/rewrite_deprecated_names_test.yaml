@@ -1,0 +1,299 @@
+suite: rewriteDeprecatedComponentNames
+templates:
+  - templates/configmap.yaml
+set:
+  mode: deployment
+tests:
+  - it: renames exporters, including named instances
+    values:
+      - ../ci/deprecated-otlp-exporters-values.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: exporters
+          value:
+            debug: {}
+            otlp_grpc:
+              endpoint: localhost:4317
+              tls:
+                insecure: true
+            otlp_grpc/backend:
+              endpoint: localhost:4317
+              tls:
+                insecure: true
+            otlp_http:
+              endpoint: http://localhost:4318
+            otlp_http/backend:
+              endpoint: http://localhost:4318
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.traces.exporters
+          value:
+            - otlp_grpc
+            - otlp_grpc/backend
+            - otlp_http
+            - otlp_http/backend
+
+  - it: does not rename the otlp receiver
+    values:
+      - ../ci/deprecated-otlp-exporters-values.yaml
+    asserts:
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.otlp
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.traces.receivers
+          value:
+            - otlp
+
+  - it: keeps exporter names when disabled
+    values:
+      - ../ci/deprecated-otlp-exporters-no-rewrite-values.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: exporters
+          value:
+            debug: {}
+            otlp:
+              endpoint: localhost:4317
+              tls:
+                insecure: true
+            otlp/backend:
+              endpoint: localhost:4317
+              tls:
+                insecure: true
+            otlphttp:
+              endpoint: http://localhost:4318
+            otlphttp/backend:
+              endpoint: http://localhost:4318
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.traces.exporters
+          value:
+            - otlp
+            - otlp/backend
+            - otlphttp
+            - otlphttp/backend
+
+  - it: renames receivers and processors
+    set: &deprecatedReceiversAndProcessors
+      config:
+        receivers:
+          filelog/app:
+            include:
+              - /var/log/app.log
+          hostmetrics:
+            collection_interval: 60s
+          kubeletstats:
+            collection_interval: 30s
+        processors:
+          k8sattributes:
+            passthrough: true
+        service:
+          pipelines:
+            logs:
+              receivers:
+                - otlp
+                - filelog/app
+              processors:
+                - memory_limiter
+                - k8sattributes
+                - batch
+            metrics:
+              receivers:
+                - hostmetrics
+                - kubeletstats
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers["file_log/app"].include
+          value:
+            - /var/log/app.log
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.collection_interval
+          value: 60s
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.kubelet_stats.collection_interval
+          value: 30s
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.passthrough
+          value: true
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers["filelog/app"]
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.hostmetrics
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.kubeletstats
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8sattributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - file_log/app
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - memory_limiter
+            - k8s_attributes
+            - batch
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - host_metrics
+            - kubelet_stats
+
+  - it: keeps receiver and processor names when disabled
+    set:
+      <<: *deprecatedReceiversAndProcessors
+      rewriteDeprecatedComponentNames: false
+    asserts:
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers["filelog/app"]
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.hostmetrics
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.kubeletstats
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8sattributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - filelog/app
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - memory_limiter
+            - k8sattributes
+            - batch
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - hostmetrics
+            - kubeletstats
+
+  - it: merges a component configured under both names and references it once
+    set:
+      config:
+        receivers:
+          filelog:
+            include:
+              - /var/log/app.log
+          file_log:
+            poll_interval: 1s
+        service:
+          pipelines:
+            logs:
+              receivers:
+                - filelog
+                - file_log
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log
+          value:
+            include:
+              - /var/log/app.log
+            poll_interval: 1s
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.filelog
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - file_log
+
+  - it: renames resource detection detectors
+    set: &deprecatedDetectors
+      config:
+        processors:
+          resourcedetection:
+            detectors:
+              - env
+              - k8snode
+          resourcedetection/node:
+            detectors:
+              - k8snode
+              - k8s_api
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.resourcedetection.detectors
+          value:
+            - env
+            - k8s_api
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/node"].detectors
+          value:
+            - k8s_api
+
+  - it: keeps resource detection detectors when disabled
+    set:
+      <<: *deprecatedDetectors
+      rewriteDeprecatedComponentNames: false
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.resourcedetection.detectors
+          value:
+            - env
+            - k8snode
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["resourcedetection/node"].detectors
+          value:
+            - k8snode
+            - k8s_api

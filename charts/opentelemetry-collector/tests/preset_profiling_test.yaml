@@ -1,0 +1,52 @@
+suite: presets.profiling
+templates:
+  - templates/configmap-agent.yaml
+set:
+  mode: daemonset
+  presets.profiling.enabled: true
+tests:
+  - it: adds a profiles pipeline that uses the debug exporter by default
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.profiles
+          value:
+            exporters:
+              - debug
+            receivers:
+              - profiling
+
+  - it: keeps user config for the receiver and pipeline
+    set:
+      config:
+        receivers:
+          profiling:
+            samples_per_second: 20
+        exporters:
+          otlp_grpc:
+            endpoint: backend:4317
+        service:
+          pipelines:
+            profiles:
+              receivers:
+                - otlp
+              exporters:
+                - otlp_grpc
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.profiling
+          value:
+            samples_per_second: 20
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.profiles
+          value:
+            exporters:
+              - otlp_grpc
+            receivers:
+              - otlp
+              - profiling

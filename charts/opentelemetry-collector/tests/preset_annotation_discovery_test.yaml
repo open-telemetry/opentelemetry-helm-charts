@@ -1,0 +1,147 @@
+suite: presets.annotationDiscovery
+templates:
+  - templates/configmap-agent.yaml
+set:
+  mode: daemonset
+tests:
+  - it: adds only the logs receiver when only logs are enabled
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - receiver_creator/logs
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - otlp
+            - prometheus
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers["receiver_creator/metrics"]
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.extensions
+          value:
+            - health_check
+            - k8s_observer
+
+  - it: adds only the metrics receiver when only metrics are enabled
+    set:
+      presets.annotationDiscovery.metrics.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - otlp
+            - prometheus
+            - receiver_creator/metrics
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers["receiver_creator/logs"]
+
+  - it: gives user config precedence and keeps the other preset settings
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+      config:
+        extensions:
+          k8s_observer:
+            observe_services: true
+        receivers:
+          receiver_creator/logs:
+            discovery:
+              default_annotations:
+                io.opentelemetry.discovery.logs/enabled: "false"
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: extensions.k8s_observer
+          value:
+            auth_type: serviceAccount
+            node: ${env:K8S_NODE_NAME}
+            observe_services: true
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers["receiver_creator/logs"]
+          value:
+            watch_observers:
+              - k8s_observer
+            discovery:
+              enabled: true
+              default_annotations:
+                io.opentelemetry.discovery.logs/enabled: "false"
+
+---
+suite: presets.annotationDiscovery in deployment mode
+templates:
+  - templates/configmap.yaml
+set:
+  mode: deployment
+tests:
+  - it: observes every node
+    set:
+      presets.annotationDiscovery.metrics.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: extensions.k8s_observer
+          value:
+            auth_type: serviceAccount
+
+  - it: adds the receivers for both signals
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+      presets.annotationDiscovery.metrics.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers["receiver_creator/logs"]
+          value:
+            watch_observers:
+              - k8s_observer
+            discovery:
+              enabled: true
+              default_annotations:
+                io.opentelemetry.discovery.logs/enabled: "true"
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers["receiver_creator/metrics"]
+          value:
+            watch_observers:
+              - k8s_observer
+            discovery:
+              enabled: true
+
+  - it: collects logs when metrics are disabled
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - receiver_creator/logs

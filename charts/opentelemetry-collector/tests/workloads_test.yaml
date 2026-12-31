@@ -1,0 +1,331 @@
+suite: workloads
+templates:
+  - templates/deployment.yaml
+  - templates/daemonset.yaml
+  - templates/statefulset.yaml
+  - templates/configmap.yaml
+  - templates/configmap-agent.yaml
+  - templates/configmap-statefulset.yaml
+set:
+  image.repository: my-registry/my-collector
+  enableConfigChecksumAnnotation: false
+tests:
+  - it: renders only a Deployment and its ConfigMap in deployment mode
+    set:
+      mode: deployment
+    asserts:
+      - equal: &workloadName
+          path: metadata.name
+          value: RELEASE-NAME-opentelemetry-collector
+        template: templates/deployment.yaml
+      - equal: *workloadName
+        template: templates/configmap.yaml
+      - equal: &configMapVolume
+          path: spec.template.spec.volumes[0].configMap.name
+          value: RELEASE-NAME-opentelemetry-collector
+        template: templates/deployment.yaml
+      - equal: &selectorComponent
+          path: spec.selector.matchLabels.component
+          value: standalone-collector
+        template: templates/deployment.yaml
+      - equal: &podComponent
+          path: spec.template.metadata.labels.component
+          value: standalone-collector
+        template: templates/deployment.yaml
+      - equal: &componentLabel
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: standalone-collector
+        template: templates/deployment.yaml
+      - hasDocuments: &notRendered
+          count: 0
+        template: templates/daemonset.yaml
+      - hasDocuments: *notRendered
+        template: templates/statefulset.yaml
+      - hasDocuments: *notRendered
+        template: templates/configmap-agent.yaml
+      - hasDocuments: *notRendered
+        template: templates/configmap-statefulset.yaml
+
+  - it: renders only a DaemonSet and its ConfigMap in daemonset mode
+    set:
+      mode: daemonset
+    asserts:
+      - equal:
+          <<: *workloadName
+          value: RELEASE-NAME-opentelemetry-collector-agent
+        template: templates/daemonset.yaml
+      - equal:
+          <<: *workloadName
+          value: RELEASE-NAME-opentelemetry-collector-agent
+        template: templates/configmap-agent.yaml
+      - equal:
+          <<: *configMapVolume
+          value: RELEASE-NAME-opentelemetry-collector-agent
+        template: templates/daemonset.yaml
+      - equal:
+          <<: *selectorComponent
+          value: agent-collector
+        template: templates/daemonset.yaml
+      - equal:
+          <<: *podComponent
+          value: agent-collector
+        template: templates/daemonset.yaml
+      - equal:
+          <<: *componentLabel
+          value: agent-collector
+        template: templates/daemonset.yaml
+      - hasDocuments: *notRendered
+        template: templates/deployment.yaml
+      - hasDocuments: *notRendered
+        template: templates/statefulset.yaml
+      - hasDocuments: *notRendered
+        template: templates/configmap.yaml
+      - hasDocuments: *notRendered
+        template: templates/configmap-statefulset.yaml
+
+  - it: renders only a StatefulSet and its ConfigMap in statefulset mode
+    set:
+      mode: statefulset
+    asserts:
+      - equal: *workloadName
+        template: templates/statefulset.yaml
+      - equal:
+          path: spec.serviceName
+          value: RELEASE-NAME-opentelemetry-collector
+        template: templates/statefulset.yaml
+      - equal:
+          <<: *workloadName
+          value: RELEASE-NAME-opentelemetry-collector-statefulset
+        template: templates/configmap-statefulset.yaml
+      - equal:
+          <<: *configMapVolume
+          value: RELEASE-NAME-opentelemetry-collector-statefulset
+        template: templates/statefulset.yaml
+      - equal:
+          <<: *selectorComponent
+          value: statefulset-collector
+        template: templates/statefulset.yaml
+      - equal:
+          <<: *podComponent
+          value: statefulset-collector
+        template: templates/statefulset.yaml
+      - equal:
+          <<: *componentLabel
+          value: statefulset-collector
+        template: templates/statefulset.yaml
+      - hasDocuments: *notRendered
+        template: templates/deployment.yaml
+      - hasDocuments: *notRendered
+        template: templates/daemonset.yaml
+      - hasDocuments: *notRendered
+        template: templates/configmap.yaml
+      - hasDocuments: *notRendered
+        template: templates/configmap-agent.yaml
+
+  - it: sets the replicas of a Deployment
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      replicaCount: 3
+    asserts:
+      - equal: &replicas
+          path: spec.replicas
+          value: 3
+
+  - it: sets the replicas of a StatefulSet
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+      replicaCount: 3
+    asserts:
+      - equal: *replicas
+
+  - it: leaves the replicas of a Deployment to the autoscaler
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      replicaCount: 3
+      autoscaling.enabled: true
+    asserts:
+      - notExists: &noReplicas
+          path: spec.replicas
+
+  - it: leaves the replicas of a StatefulSet to the autoscaler
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+      replicaCount: 3
+      autoscaling.enabled: true
+    asserts:
+      - notExists: *noReplicas
+
+  - it: does not set the replicas of a Deployment when replicaCount is null
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      replicaCount: null
+    asserts:
+      - notExists: *noReplicas
+
+  - it: does not set the replicas of a StatefulSet when replicaCount is null
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+      replicaCount: null
+    asserts:
+      - notExists: *noReplicas
+
+  - it: applies the rollingUpdate settings of a Deployment
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      rollout.rollingUpdate: &rollingUpdate
+        maxUnavailable: 1
+    asserts:
+      - equal:
+          path: spec.strategy
+          value: &rollingUpdateStrategy
+            type: RollingUpdate
+            rollingUpdate:
+              maxUnavailable: 1
+
+  - it: ignores the rollingUpdate settings of a Deployment with another strategy
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      rollout.strategy: Recreate
+      rollout.rollingUpdate: *rollingUpdate
+    asserts:
+      - equal:
+          path: spec.strategy
+          value:
+            type: Recreate
+
+  - it: applies the rollingUpdate settings of a DaemonSet
+    template: templates/daemonset.yaml
+    set:
+      mode: daemonset
+      rollout.rollingUpdate: *rollingUpdate
+    asserts:
+      - equal:
+          path: spec.updateStrategy
+          value: *rollingUpdateStrategy
+
+  - it: ignores the rollingUpdate settings of a DaemonSet with another strategy
+    template: templates/daemonset.yaml
+    set:
+      mode: daemonset
+      rollout.strategy: OnDelete
+      rollout.rollingUpdate: *rollingUpdate
+    asserts:
+      - equal:
+          path: spec.updateStrategy
+          value:
+            type: OnDelete
+
+  - it: applies the rollingUpdate settings of a StatefulSet
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+      rollout.rollingUpdate: *rollingUpdate
+    asserts:
+      - equal:
+          path: spec.updateStrategy
+          value: *rollingUpdateStrategy
+
+  - it: ignores the rollingUpdate settings of a StatefulSet with another strategy
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+      rollout.strategy: OnDelete
+      rollout.rollingUpdate: *rollingUpdate
+    asserts:
+      - equal:
+          path: spec.updateStrategy
+          value:
+            type: OnDelete
+
+  - it: does not set a PersistentVolumeClaim retention policy by default
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+    asserts:
+      - notExists:
+          path: spec.persistentVolumeClaimRetentionPolicy
+
+  - it: sets the PersistentVolumeClaim retention policy when it is enabled
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+      statefulset.persistentVolumeClaimRetentionPolicy:
+        enabled: true
+        whenScaled: Delete
+    asserts:
+      - equal:
+          path: spec.persistentVolumeClaimRetentionPolicy
+          value:
+            whenDeleted: Retain
+            whenScaled: Delete
+
+  - it: uses host ports in daemonset mode
+    template: templates/daemonset.yaml
+    set:
+      mode: daemonset
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: otlp
+            containerPort: 4317
+            hostPort: 4317
+            protocol: TCP
+
+  - it: does not use a host port in daemonset mode for a port without one
+    template: templates/daemonset.yaml
+    set:
+      mode: daemonset
+      ports.metrics.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: metrics
+            containerPort: 8888
+            protocol: TCP
+
+  - it: does not use host ports in deployment mode
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+    asserts:
+      - contains: &noHostPort
+          path: spec.template.spec.containers[0].ports
+          content:
+            name: otlp
+            containerPort: 4317
+            protocol: TCP
+
+  - it: does not use host ports in statefulset mode
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+    asserts:
+      - contains: *noHostPort
+
+  - it: shares the host's process namespace with the profiler in deployment mode
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      presets.profiling.enabled: true
+    asserts:
+      - equal: &hostPID
+          path: spec.template.spec.hostPID
+          value: true
+
+  - it: shares the host's process namespace with the profiler in statefulset mode
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+      presets.profiling.enabled: true
+    asserts:
+      - equal: *hostPID

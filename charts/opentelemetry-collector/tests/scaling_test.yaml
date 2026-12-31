@@ -1,0 +1,153 @@
+suite: HorizontalPodAutoscaler
+templates:
+  - templates/hpa.yaml
+set:
+  mode: deployment
+  autoscaling.enabled: true
+tests:
+  - it: is not created by default
+    set:
+      autoscaling.enabled: false
+    asserts:
+      - hasDocuments: &notCreated
+          count: 0
+
+  - it: is not created in daemonset mode
+    set:
+      mode: daemonset
+    asserts:
+      - hasDocuments: *notCreated
+
+  - it: scales a Deployment on CPU by default
+    asserts:
+      - equal:
+          path: spec
+          value:
+            scaleTargetRef:
+              apiVersion: apps/v1
+              kind: Deployment
+              name: RELEASE-NAME-opentelemetry-collector
+            minReplicas: 1
+            maxReplicas: 10
+            metrics:
+              - type: Resource
+                resource:
+                  name: cpu
+                  target:
+                    type: Utilization
+                    averageUtilization: 80
+
+  - it: scales a StatefulSet
+    set:
+      mode: statefulset
+    asserts:
+      - equal:
+          path: spec.scaleTargetRef
+          value:
+            apiVersion: apps/v1
+            kind: StatefulSet
+            name: RELEASE-NAME-opentelemetry-collector
+
+  - it: scales on only the metrics the user chose
+    set:
+      autoscaling:
+        targetCPUUtilizationPercentage: null
+        targetMemoryUtilizationPercentage: 70
+        additionalMetrics:
+          - type: Pods
+            pods:
+              metric:
+                name: queue_size
+              target:
+                type: AverageValue
+                averageValue: 100
+        behavior: &behavior
+          scaleDown:
+            stabilizationWindowSeconds: 60
+    asserts:
+      - equal:
+          path: spec.metrics
+          value:
+            - type: Resource
+              resource:
+                name: memory
+                target:
+                  type: Utilization
+                  averageUtilization: 70
+            - type: Pods
+              pods:
+                metric:
+                  name: queue_size
+                target:
+                  type: AverageValue
+                  averageValue: 100
+      - equal:
+          path: spec.behavior
+          value: *behavior
+
+---
+suite: PodDisruptionBudget
+templates:
+  - templates/pdb.yaml
+set:
+  mode: deployment
+  podDisruptionBudget.enabled: true
+tests:
+  - it: is not created by default
+    set:
+      podDisruptionBudget.enabled: false
+    asserts:
+      - hasDocuments: &notCreated
+          count: 0
+
+  - it: is not created in daemonset mode
+    set:
+      mode: daemonset
+    asserts:
+      - hasDocuments: *notCreated
+
+  - it: sets only minAvailable
+    set:
+      podDisruptionBudget.minAvailable: 2
+    asserts:
+      - equal:
+          path: spec
+          value:
+            minAvailable: 2
+            selector: &selector
+              matchLabels:
+                app.kubernetes.io/name: opentelemetry-collector
+                app.kubernetes.io/instance: RELEASE-NAME
+
+  - it: sets only maxUnavailable in statefulset mode
+    set:
+      mode: statefulset
+      podDisruptionBudget.maxUnavailable: 50%
+    asserts:
+      - equal:
+          path: spec
+          value:
+            maxUnavailable: 50%
+            selector: *selector
+
+  - it: uses policy/v1 when the cluster supports it
+    capabilities:
+      majorVersion: 1
+      minorVersion: 21
+      apiVersions:
+        - policy/v1
+    asserts:
+      - equal:
+          path: apiVersion
+          value: policy/v1
+
+  - it: uses policy/v1beta1 before Kubernetes 1.21
+    capabilities:
+      majorVersion: 1
+      minorVersion: 20
+      apiVersions:
+        - policy/v1
+    asserts:
+      - equal:
+          path: apiVersion
+          value: policy/v1beta1

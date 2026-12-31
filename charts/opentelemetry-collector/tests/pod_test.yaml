@@ -1,0 +1,743 @@
+suite: pod
+templates:
+  - templates/deployment.yaml
+set:
+  mode: deployment
+  image.repository: my-registry/my-collector
+  enableConfigChecksumAnnotation: false
+tests:
+  - it: uses the chart's appVersion as the default image tag
+    chart:
+      appVersion: 1.2.3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: my-registry/my-collector:1.2.3
+
+  - it: prefers the image digest over the tag
+    set:
+      image.tag: 4.5.6
+      image.digest: sha256:abc
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: my-registry/my-collector@sha256:abc
+
+  - it: adds the global image registry
+    set:
+      global.imageRegistry: registry.example.com
+      image.tag: 4.5.6
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/my-registry/my-collector:4.5.6
+
+  - it: adds the global image registry when a digest is used
+    set:
+      global.imageRegistry: registry.example.com
+      image.digest: sha256:abc
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/my-registry/my-collector@sha256:abc
+
+  - it: uses the image's entrypoint by default
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].command
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - --config=/conf/relay.yaml
+
+  - it: overrides the command and appends extra arguments
+    set:
+      command.name: otelcol-custom
+      command.extraArgs:
+        - --feature-gates=example
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value:
+            - /otelcol-custom
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value:
+            - --config=/conf/relay.yaml
+            - --feature-gates=example
+
+  - it: sets GOMEMLIMIT to 80% of the memory limit
+    set:
+      resources.limits.memory: 1Gi
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+            value: 819MiB
+
+  # extraEnvs is templated, so it can call the helper once for each unit.
+  - it: converts every memory unit for GOMEMLIMIT
+    set:
+      extraEnvs:
+        - name: bytes
+          value: '{{ include "opentelemetry-collector.gomemlimit" "1073741824" }}'
+        - name: k
+          value: '{{ include "opentelemetry-collector.gomemlimit" "2000000k" }}'
+        - name: Ki
+          value: '{{ include "opentelemetry-collector.gomemlimit" "2097152Ki" }}'
+        - name: M
+          value: '{{ include "opentelemetry-collector.gomemlimit" "500M" }}'
+        - name: Mi
+          value: '{{ include "opentelemetry-collector.gomemlimit" "500Mi" }}'
+        - name: G
+          value: '{{ include "opentelemetry-collector.gomemlimit" "2G" }}'
+        - name: Gi
+          value: '{{ include "opentelemetry-collector.gomemlimit" "1.5Gi" }}'
+        - name: T
+          value: '{{ include "opentelemetry-collector.gomemlimit" "1T" }}'
+        - name: Ti
+          value: '{{ include "opentelemetry-collector.gomemlimit" "1Ti" }}'
+        - name: P
+          value: '{{ include "opentelemetry-collector.gomemlimit" "1P" }}'
+        - name: Pi
+          value: '{{ include "opentelemetry-collector.gomemlimit" "1Pi" }}'
+        - name: E
+          value: '{{ include "opentelemetry-collector.gomemlimit" "1E" }}'
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: bytes
+            value: 819MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: k
+            value: 1525MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: Ki
+            value: 1638MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: M
+            value: 381MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: Mi
+            value: 400MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: G
+            value: 1525MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: Gi
+            value: 1228MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: T
+            value: 762939MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: Ti
+            value: 838860MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: P
+            value: 762939453MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: Pi
+            value: 858993459MiB
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: E
+            value: 762939453125MiB
+
+  - it: does not set GOMEMLIMIT without a memory limit
+    set:
+      resources.limits.cpu: 100m
+    asserts:
+      - notContains: &goMemLimit
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+          any: true
+
+  - it: does not set GOMEMLIMIT when useGOMEMLIMIT is false
+    set:
+      useGOMEMLIMIT: false
+      resources.limits.memory: 1Gi
+    asserts:
+      - notContains: *goMemLimit
+
+  - it: uses the health check defaults for the probes
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value: &defaultProbe
+            httpGet:
+              path: /
+              port: 13133
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value: *defaultProbe
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+
+  - it: renders every probe setting the user configures
+    values:
+      - ../ci/probes-values.yaml
+    set:
+      mode: deployment
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value:
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+            terminationGracePeriodSeconds: 40
+            httpGet:
+              path: /healthz
+              port: 8989
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            successThreshold: 2
+            failureThreshold: 2
+            httpGet:
+              path: /healthz
+              port: 8989
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value:
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 10
+            terminationGracePeriodSeconds: 40
+            httpGet:
+              path: /healthz
+              port: 8989
+
+  - it: uses the health check defaults for a startupProbe without httpGet
+    set:
+      startupProbe.failureThreshold: 30
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value:
+            failureThreshold: 30
+            httpGet:
+              path: /
+              port: 13133
+
+  - it: exposes only the enabled ports
+    set:
+      ports:
+        otlp-http:
+          enabled: false
+        jaeger-compact:
+          enabled: false
+        jaeger-thrift:
+          enabled: false
+        jaeger-grpc:
+          enabled: false
+        zipkin:
+          enabled: false
+        metrics:
+          enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports
+          value:
+            - name: metrics
+              containerPort: 8888
+              protocol: TCP
+            - name: otlp
+              containerPort: 4317
+              protocol: TCP
+
+  - it: renders templates in user values
+    set:
+      annotations:
+        example: "{{ .Release.Name }}-annotation"
+      podAnnotations:
+        example: "{{ .Release.Name }}-pod-annotation"
+      podLabels:
+        example: "{{ .Release.Name }}-pod-label"
+      imagePullSecrets:
+        - name: "{{ .Release.Name }}-pull-secret"
+      nodeSelector:
+        example: "{{ .Release.Name }}-node"
+      extraEnvs:
+        - name: EXAMPLE
+          value: "{{ .Release.Name }}-env"
+      extraEnvsFrom:
+        - secretRef:
+            name: "{{ .Release.Name }}-env-from"
+      extraVolumes:
+        - name: "{{ .Release.Name }}-volume"
+          emptyDir: {}
+      extraVolumeMounts:
+        - name: "{{ .Release.Name }}-volume"
+          mountPath: /example
+      extraContainers:
+        - name: "{{ .Release.Name }}-container"
+      initContainers:
+        - name: "{{ .Release.Name }}-init-container"
+    asserts:
+      - equal:
+          path: metadata.annotations.example
+          value: RELEASE-NAME-annotation
+      - equal:
+          path: spec.template.metadata.annotations.example
+          value: RELEASE-NAME-pod-annotation
+      - equal:
+          path: spec.template.metadata.labels.example
+          value: RELEASE-NAME-pod-label
+      - equal:
+          path: spec.template.spec.imagePullSecrets[0].name
+          value: RELEASE-NAME-pull-secret
+      - equal:
+          path: spec.template.spec.nodeSelector.example
+          value: RELEASE-NAME-node
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: EXAMPLE
+            value: RELEASE-NAME-env
+      - equal:
+          path: spec.template.spec.containers[0].envFrom[0].secretRef.name
+          value: RELEASE-NAME-env-from
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: RELEASE-NAME-volume
+            emptyDir: {}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: RELEASE-NAME-volume
+            mountPath: /example
+      - equal:
+          path: spec.template.spec.containers[1].name
+          value: RELEASE-NAME-container
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: RELEASE-NAME-init-container
+
+---
+suite: pod security
+templates:
+  - templates/daemonset.yaml
+set:
+  mode: daemonset
+  enableConfigChecksumAnnotation: false
+tests:
+  - it: adds no privileges by default
+    capabilities: &beforeAppArmorField
+      majorVersion: 1
+      minorVersion: 29
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value: {}
+      - equal:
+          path: spec.template.spec.hostPID
+          value: false
+      - notExists: &appArmorAnnotation
+          path: spec.template.metadata.annotations["container.apparmor.security.beta.kubernetes.io/opentelemetry-collector"]
+      - notExists:
+          path: spec.template.spec.nodeSelector
+
+  - it: gives the profiler the privileges it needs
+    capabilities: &appArmorField
+      majorVersion: 1
+      minorVersion: 30
+    set:
+      presets.profiling.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            runAsUser: 0
+            runAsGroup: 0
+            privileged: false
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: Unconfined
+            appArmorProfile:
+              type: Unconfined
+            seLinuxOptions:
+              type: spc_t
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - BPF
+                - PERFMON
+                - SYS_PTRACE
+                - SYS_RESOURCE
+                - DAC_READ_SEARCH
+                - SYSLOG
+                - CHECKPOINT_RESTORE
+                - IPC_LOCK
+      - notExists: *appArmorAnnotation
+      - equal:
+          path: spec.template.spec.hostPID
+          value: true
+
+  - it: disables AppArmor for the profiler with an annotation before Kubernetes 1.30
+    capabilities: *beforeAppArmorField
+    set:
+      nameOverride: profiler
+      presets.profiling.enabled: true
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].securityContext.appArmorProfile
+      # The name in the annotation must be the name of the container.
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: opentelemetry-collector
+      - equal:
+          <<: *appArmorAnnotation
+          value: unconfined
+
+  - it: keeps the user's securityContext when profiling is enabled
+    capabilities: *beforeAppArmorField
+    set:
+      presets.profiling.enabled: true
+      securityContext:
+        privileged: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            privileged: true
+      - notExists: *appArmorAnnotation
+
+  - it: schedules the profiler on Linux nodes and keeps the user's nodeSelector
+    set:
+      presets.profiling.enabled: true
+      nodeSelector:
+        example.com/pool: profiling
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            example.com/pool: profiling
+            kubernetes.io/os: linux
+
+  - it: runs as root to store checkpoints
+    set:
+      presets.logsCollection.enabled: true
+      presets.logsCollection.storeCheckpoints: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            runAsUser: 0
+            runAsGroup: 0
+
+  - it: keeps the user's securityContext when storing checkpoints
+    set:
+      presets.logsCollection.enabled: true
+      presets.logsCollection.storeCheckpoints: true
+      securityContext:
+        runAsUser: 1000
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            runAsUser: 1000
+
+  - it: shares the host's process namespace when the user asks for it
+    set:
+      hostPID: true
+    asserts:
+      - equal:
+          path: spec.template.spec.hostPID
+          value: true
+
+---
+suite: pod volumes
+templates:
+  - templates/daemonset.yaml
+set:
+  mode: daemonset
+  enableConfigChecksumAnnotation: false
+tests:
+  - it: mounts only the config by default
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: opentelemetry-collector-configmap
+              mountPath: /conf
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: opentelemetry-collector-configmap
+              configMap:
+                name: RELEASE-NAME-opentelemetry-collector-agent
+                items:
+                  - key: relay
+                    path: relay.yaml
+
+  - it: mounts the host's logs for the logsCollection preset
+    set:
+      presets.logsCollection.enabled: true
+    asserts:
+      - contains: &logsMount
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: varlogpods
+            mountPath: /var/log/pods
+            readOnly: true
+      - contains: &containersMount
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: varlibdockercontainers
+            mountPath: /var/lib/docker/containers
+            readOnly: true
+      - contains: &logsVolume
+          path: spec.template.spec.volumes
+          content:
+            name: varlogpods
+            hostPath:
+              path: /var/log/pods
+      - contains: &containersVolume
+          path: spec.template.spec.volumes
+          content:
+            name: varlibdockercontainers
+            hostPath:
+              path: /var/lib/docker/containers
+      - notContains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: varlibotelcol
+          any: true
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: varlibotelcol
+          any: true
+
+  - it: mounts the host's logs when annotationDiscovery collects logs
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+    asserts:
+      - contains: *logsMount
+      - contains: *containersMount
+      - contains: *logsVolume
+      - contains: *containersVolume
+
+  - it: does not mount the host's logs when annotationDiscovery collects only metrics
+    set:
+      presets.annotationDiscovery.metrics.enabled: true
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].volumeMounts
+          count: 1
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 1
+
+  - it: mounts a writable host directory to store checkpoints
+    set:
+      presets.logsCollection.enabled: true
+      presets.logsCollection.storeCheckpoints: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: varlibotelcol
+            mountPath: /var/lib/otelcol
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: varlibotelcol
+            hostPath:
+              path: /var/lib/otelcol
+              type: DirectoryOrCreate
+
+  - it: mounts the host's root filesystem read-only for the hostMetrics preset
+    set:
+      presets.hostMetrics.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: opentelemetry-collector-configmap
+              mountPath: /conf
+            - name: hostfs
+              mountPath: /hostfs
+              readOnly: true
+              mountPropagation: HostToContainer
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: hostfs
+            hostPath:
+              path: /
+
+  - it: mounts only /proc and /sys for the hostMetrics preset in hardened mode
+    set:
+      presets.hostMetrics.enabled: true
+      presets.hostMetrics.hardenedMode: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: opentelemetry-collector-configmap
+              mountPath: /conf
+            - name: host-proc
+              mountPath: /hostfs/proc
+              readOnly: true
+            - name: host-sys
+              mountPath: /hostfs/sys
+              readOnly: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: host-proc
+            hostPath:
+              path: /proc
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: host-sys
+            hostPath:
+              path: /sys
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: hostfs
+          any: true
+
+  - it: mounts tracefs for the profiler
+    set:
+      presets.profiling.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: tracefs
+            mountPath: /sys/kernel/tracing
+            readOnly: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tracefs
+            hostPath:
+              path: /sys/kernel/tracing
+
+---
+suite: pod node environment variables
+templates:
+  - templates/daemonset.yaml
+  - templates/deployment.yaml
+set:
+  mode: daemonset
+  enableConfigChecksumAnnotation: false
+tests:
+  - it: does not add the variables when no preset uses them
+    template: templates/daemonset.yaml
+    asserts:
+      - notContains: &nodeName
+          path: spec.template.spec.containers[0].env
+          content:
+            name: K8S_NODE_NAME
+            valueFrom:
+              fieldRef:
+                fieldPath: spec.nodeName
+
+  - it: adds the variables for the kubeletMetrics preset
+    template: templates/daemonset.yaml
+    set:
+      presets.kubeletMetrics.enabled: true
+    asserts:
+      - contains: *nodeName
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: K8S_NODE_IP
+            valueFrom:
+              fieldRef:
+                fieldPath: status.hostIP
+
+  - it: adds the variables for the kubernetesAttributes preset
+    template: templates/daemonset.yaml
+    set:
+      presets.kubernetesAttributes.enabled: true
+    asserts:
+      - contains: *nodeName
+
+  - it: adds the variables when annotationDiscovery collects logs
+    template: templates/daemonset.yaml
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+    asserts:
+      - contains: *nodeName
+
+  - it: adds the variables when annotationDiscovery collects metrics
+    template: templates/daemonset.yaml
+    set:
+      presets.annotationDiscovery.metrics.enabled: true
+    asserts:
+      - contains: *nodeName
+
+  - it: does not add the variables in deployment mode for presets that only filter by node in daemonset mode
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      presets.kubernetesAttributes.enabled: true
+      presets.annotationDiscovery.logs.enabled: true
+      presets.annotationDiscovery.metrics.enabled: true
+    asserts:
+      - notContains: *nodeName
+
+  - it: adds the variables for the k8s_api detector in deployment mode
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      presets.resourceDetection.enabled: true
+    asserts:
+      - contains: *nodeName
+
+  - it: adds the variables for the deprecated k8snode detector
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      presets.resourceDetection.enabled: true
+      presets.resourceDetection.k8s_api.enabled: false
+      presets.resourceDetection.k8snode.enabled: true
+    asserts:
+      - contains: *nodeName
+
+  - it: does not add the variables for detectors that do not use the Kubernetes API
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      presets.resourceDetection.enabled: true
+      presets.resourceDetection.k8s_api.enabled: false
+    asserts:
+      - notContains: *nodeName
