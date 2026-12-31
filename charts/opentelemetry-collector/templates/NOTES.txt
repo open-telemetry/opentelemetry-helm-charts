@@ -83,8 +83,16 @@
 {{- fail "[ERROR] presets.annotationDiscovery.logs is enabled but config.service.pipelines.logs was removed. Disable the preset or keep the pipeline." }}
 {{- end }}
 
+{{- if and .Values.configMap.create .Values.alternateConfig .Values.presets.annotationDiscovery.logs.enabled (not ((.Values.alternateConfig.service).pipelines).logs) }}
+{{- fail "[ERROR] presets.annotationDiscovery.logs is enabled but alternateConfig.service.pipelines.logs is missing. Disable the preset or add the pipeline." }}
+{{- end }}
+
 {{- if and .Values.configMap.create (not .Values.alternateConfig) .Values.presets.annotationDiscovery.metrics.enabled (not ((.Values.config.service).pipelines).metrics) }}
 {{- fail "[ERROR] presets.annotationDiscovery.metrics is enabled but config.service.pipelines.metrics was removed. Disable the preset or keep the pipeline." }}
+{{- end }}
+
+{{- if and .Values.configMap.create .Values.alternateConfig .Values.presets.annotationDiscovery.metrics.enabled (not ((.Values.alternateConfig.service).pipelines).metrics) }}
+{{- fail "[ERROR] presets.annotationDiscovery.metrics is enabled but alternateConfig.service.pipelines.metrics is missing. Disable the preset or add the pipeline." }}
 {{- end }}
 
 {{- if and .Values.presets.kubernetesEvents.enabled .Values.presets.kubernetesObjects.enabled .Values.presets.kubernetesObjects.events.enabled }}

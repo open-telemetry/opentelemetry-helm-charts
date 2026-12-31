@@ -189,6 +189,57 @@ tests:
     asserts:
       - notFailedTemplate: {}
 
+  - it: fails when annotationDiscovery.logs is enabled and alternateConfig does not have a logs pipeline
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+      alternateConfig:
+        service:
+          extensions:
+            - health_check
+          pipelines:
+            traces:
+              receivers:
+                - otlp
+              exporters:
+                - debug
+    asserts:
+      - failedTemplate:
+          errorPattern: presets.annotationDiscovery.logs is enabled but alternateConfig.service.pipelines.logs is missing
+
+  - it: fails when annotationDiscovery.metrics is enabled and alternateConfig does not have a metrics pipeline
+    set:
+      presets.annotationDiscovery.metrics.enabled: true
+      alternateConfig:
+        service:
+          extensions:
+            - health_check
+          pipelines:
+            traces:
+              receivers:
+                - otlp
+              exporters:
+                - debug
+    asserts:
+      - failedTemplate:
+          errorPattern: presets.annotationDiscovery.metrics is enabled but alternateConfig.service.pipelines.metrics is missing
+
+  - it: allows annotationDiscovery when alternateConfig has the pipeline
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+      config.service.pipelines.logs: null
+      alternateConfig:
+        service:
+          extensions:
+            - health_check
+          pipelines:
+            logs:
+              receivers:
+                - otlp
+              exporters:
+                - debug
+    asserts:
+      - notFailedTemplate: {}
+
   - it: allows annotationDiscovery with a removed pipeline when the chart does not use config
     set:
       presets.annotationDiscovery.logs.enabled: true
