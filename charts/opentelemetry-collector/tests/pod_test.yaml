@@ -460,6 +460,16 @@ tests:
       - notExists:
           path: spec.template.spec.containers[0].ports
 
+  - it: converts Ei for GOMEMLIMIT
+    template: templates/deployment.yaml
+    set:
+      resources.limits.memory: 1Ei
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+            value: 879609302220MiB
 ---
 suite: pod security
 templates:
