@@ -175,6 +175,26 @@ tests:
     asserts:
       - notExists: *noReplicas
 
+  - it: keeps a replicaCount of 0
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+      replicaCount: 0
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 0
+
+  - it: keeps a replicaCount of 0 in statefulset mode
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+      replicaCount: 0
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 0
+
   - it: applies the rollingUpdate settings of a Deployment
     template: templates/deployment.yaml
     set:
