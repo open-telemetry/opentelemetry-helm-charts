@@ -166,6 +166,38 @@ tests:
       - failedTemplate:
           errorPattern: logsCollection and annotationDiscovery.logs are mutually exclusive
 
+  - it: fails when annotationDiscovery.logs is enabled and the user removed the logs pipeline
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+      config.service.pipelines.logs: null
+    asserts:
+      - failedTemplate:
+          errorPattern: presets.annotationDiscovery.logs is enabled but config.service.pipelines.logs was removed
+
+  - it: fails when annotationDiscovery.metrics is enabled and the user removed the metrics pipeline
+    set:
+      presets.annotationDiscovery.metrics.enabled: true
+      config.service.pipelines.metrics: null
+    asserts:
+      - failedTemplate:
+          errorPattern: presets.annotationDiscovery.metrics is enabled but config.service.pipelines.metrics was removed
+
+  - it: allows annotationDiscovery for one signal when the user removed the other pipeline
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+      config.service.pipelines.metrics: null
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: allows annotationDiscovery with a removed pipeline when the chart does not use config
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+      config.service.pipelines.logs: null
+      configMap.create: false
+      configMap.existingName: my-config
+    asserts:
+      - notFailedTemplate: {}
+
   - it: allows logsCollection with annotationDiscovery.metrics
     set:
       presets.logsCollection.enabled: true

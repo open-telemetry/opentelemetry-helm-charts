@@ -90,6 +90,39 @@ tests:
               default_annotations:
                 io.opentelemetry.discovery.logs/enabled: "false"
 
+  - it: creates the logs pipeline when alternateConfig does not have it
+    set:
+      presets.annotationDiscovery.logs.enabled: true
+      alternateConfig:
+        service:
+          extensions:
+            - health_check
+          pipelines: {}
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs
+          value:
+            receivers:
+              - receiver_creator/logs
+
+  - it: creates the metrics pipeline when alternateConfig does not have it
+    set:
+      presets.annotationDiscovery.metrics.enabled: true
+      alternateConfig:
+        service:
+          extensions:
+            - health_check
+          pipelines: {}
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics
+          value:
+            receivers:
+              - receiver_creator/metrics
 ---
 suite: presets.annotationDiscovery in deployment mode
 templates:

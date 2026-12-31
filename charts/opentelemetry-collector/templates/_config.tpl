@@ -380,9 +380,11 @@ receivers:
 {{- $config := mustMergeOverwrite (include "opentelemetry-collector.annotationDiscoveryConfig" .Values | fromYaml) .config }}
 {{- $_ := set $config.service "extensions" (append $config.service.extensions "k8s_observer" | uniq) }}
 {{- if .Values.Values.presets.annotationDiscovery.logs.enabled }}
+{{- $config = mustMergeOverwrite (dict "service" (dict "pipelines" (dict "logs" (dict "receivers" list)))) $config }}
 {{- $_ := set $config.service.pipelines.logs "receivers" (append $config.service.pipelines.logs.receivers "receiver_creator/logs" | uniq)  }}
 {{- end }}
 {{- if .Values.Values.presets.annotationDiscovery.metrics.enabled }}
+{{- $config = mustMergeOverwrite (dict "service" (dict "pipelines" (dict "metrics" (dict "receivers" list)))) $config }}
 {{- $_ := set $config.service.pipelines.metrics "receivers" (append $config.service.pipelines.metrics.receivers "receiver_creator/metrics" | uniq) }}
 {{- end }}
 {{- $config | toYaml }}
