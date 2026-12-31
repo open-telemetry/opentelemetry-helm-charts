@@ -81,6 +81,14 @@ tests:
       - notExists:
           path: spec.selector.matchLabels.example
 
+  - it: adds the chart's appVersion to the labels
+    chart:
+      appVersion: 1.2.3
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/version"]
+          value: 1.2.3
+
 ---
 suite: extraManifests
 templates:

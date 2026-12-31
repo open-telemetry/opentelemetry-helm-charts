@@ -484,3 +484,99 @@ tests:
       presets.kubernetesObjects.events.enabled: true
     asserts:
       - notFailedTemplate: {}
+
+  - it: warns about a deprecated exporter without a named instance
+    set:
+      config:
+        exporters:
+          otlphttp: {}
+        service:
+          pipelines:
+            logs:
+              exporters:
+                - otlphttp
+    asserts:
+      - matchRegexRaw:
+          pattern: Exporter 'otlphttp' has been renamed to 'otlp_http'
+      - matchRegexRaw:
+          pattern: Pipeline 'logs' references renamed exporter 'otlphttp'
+
+  - it: warns about a deprecated exporter that has only a named instance
+    set:
+      config:
+        exporters:
+          otlphttp/example: {}
+        service:
+          pipelines:
+            logs:
+              exporters:
+                - otlphttp/example
+    asserts:
+      - matchRegexRaw:
+          pattern: Exporter 'otlphttp' has been renamed to 'otlp_http'
+      - matchRegexRaw:
+          pattern: Pipeline 'logs' references renamed exporter 'otlphttp'
+
+  - it: warns about a deprecated processor without a named instance
+    set:
+      config:
+        processors:
+          k8sattributes: {}
+        service:
+          pipelines:
+            logs:
+              processors:
+                - k8sattributes
+    asserts:
+      - matchRegexRaw:
+          pattern: Processor 'k8sattributes' has been renamed to 'k8s_attributes'
+      - matchRegexRaw:
+          pattern: Pipeline 'logs' references renamed processor 'k8sattributes'
+
+  - it: warns about a deprecated processor that has only a named instance
+    set:
+      config:
+        processors:
+          k8sattributes/example: {}
+        service:
+          pipelines:
+            logs:
+              processors:
+                - k8sattributes/example
+    asserts:
+      - matchRegexRaw:
+          pattern: Processor 'k8sattributes' has been renamed to 'k8s_attributes'
+      - matchRegexRaw:
+          pattern: Pipeline 'logs' references renamed processor 'k8sattributes'
+
+  - it: warns about a deprecated receiver without a named instance
+    set:
+      config:
+        receivers:
+          filelog: {}
+        service:
+          pipelines:
+            logs:
+              receivers:
+                - filelog
+    asserts:
+      - matchRegexRaw:
+          pattern: Receiver 'filelog' has been renamed to 'file_log'
+      - matchRegexRaw:
+          pattern: Pipeline 'logs' references renamed receiver 'filelog'
+
+  - it: warns about a deprecated receiver that has only a named instance
+    set:
+      config:
+        receivers:
+          filelog/example: {}
+        service:
+          pipelines:
+            logs:
+              receivers:
+                - filelog/example
+    asserts:
+      - matchRegexRaw:
+          pattern: Receiver 'filelog' has been renamed to 'file_log'
+      - matchRegexRaw:
+          pattern: Pipeline 'logs' references renamed receiver 'filelog'

@@ -329,3 +329,122 @@ tests:
       presets.profiling.enabled: true
     asserts:
       - equal: *hostPID
+
+  - it: applies the annotations, DNS, and scheduler settings of a Deployment
+    template: templates/deployment.yaml
+    set:
+      <<: &workloadSettings
+        annotations:
+          example: "{{ .Release.Name }}-annotation"
+        dnsPolicy: None
+        dnsConfig:
+          nameservers:
+            - 192.0.2.1
+        schedulerName: my-scheduler
+      mode: deployment
+    asserts:
+      - equal: &templatedAnnotation
+          path: metadata.annotations.example
+          value: RELEASE-NAME-annotation
+      - isSubset: &podSettings
+          path: spec.template.spec
+          content:
+            dnsPolicy: None
+            dnsConfig:
+              nameservers:
+                - 192.0.2.1
+            schedulerName: my-scheduler
+
+  - it: leaves out the annotations, DNS, and scheduler settings of a Deployment by default
+    template: templates/deployment.yaml
+    set:
+      mode: deployment
+    asserts:
+      - notExists:
+          path: metadata.annotations
+      - notExists:
+          path: spec.template.spec.dnsPolicy
+      - notExists:
+          path: spec.template.spec.dnsConfig
+      - notExists:
+          path: spec.template.spec.schedulerName
+
+  - it: applies the annotations, DNS, and scheduler settings of a DaemonSet
+    template: templates/daemonset.yaml
+    set:
+      <<: *workloadSettings
+      mode: daemonset
+    asserts:
+      - equal: *templatedAnnotation
+      - isSubset: *podSettings
+
+  - it: leaves out the annotations, DNS, and scheduler settings of a DaemonSet by default
+    template: templates/daemonset.yaml
+    set:
+      mode: daemonset
+    asserts:
+      - notExists:
+          path: metadata.annotations
+      - notExists:
+          path: spec.template.spec.dnsPolicy
+      - notExists:
+          path: spec.template.spec.dnsConfig
+      - notExists:
+          path: spec.template.spec.schedulerName
+
+  - it: applies the annotations, DNS, and scheduler settings of a StatefulSet
+    template: templates/statefulset.yaml
+    set:
+      <<: *workloadSettings
+      mode: statefulset
+    asserts:
+      - equal: *templatedAnnotation
+      - isSubset: *podSettings
+
+  - it: leaves out the annotations, DNS, and scheduler settings of a StatefulSet by default
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+    asserts:
+      - notExists:
+          path: metadata.annotations
+      - notExists:
+          path: spec.template.spec.dnsPolicy
+      - notExists:
+          path: spec.template.spec.dnsConfig
+      - notExists:
+          path: spec.template.spec.schedulerName
+
+  - it: adds the volumeClaimTemplates to a StatefulSet
+    template: templates/statefulset.yaml
+    set:
+      mode: statefulset
+      statefulset.volumeClaimTemplates: &volumeClaimTemplates
+        - metadata:
+            name: queue
+          spec:
+            accessModes:
+              - ReadWriteOnce
+            resources:
+              requests:
+                storage: 1Gi
+    asserts:
+      - equal:
+          path: spec.volumeClaimTemplates
+          value: *volumeClaimTemplates
+
+  - it: does not create a ConfigMap for a DaemonSet when the user disables it
+    template: templates/configmap-agent.yaml
+    set:
+      mode: daemonset
+      configMap.create: false
+    asserts:
+      - hasDocuments: *notRendered
+
+  - it: does not create a ConfigMap for a StatefulSet when the user disables it
+    template: templates/configmap-statefulset.yaml
+    set:
+      mode: statefulset
+      configMap.create: false
+    asserts:
+      - hasDocuments: *notRendered

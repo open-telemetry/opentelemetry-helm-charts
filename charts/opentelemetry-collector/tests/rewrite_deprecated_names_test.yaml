@@ -297,3 +297,34 @@ tests:
           value:
             - k8snode
             - k8s_api
+
+  - it: does not add detectors to processors without them
+    set:
+      config:
+        processors:
+          resourcedetection:
+            timeout: 5s
+          attributes/example: &attributes
+            actions:
+              - key: example
+                action: delete
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.resourcedetection
+          value:
+            timeout: 5s
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors["attributes/example"]
+          value: *attributes
+
+  - it: allows a resource detection processor without settings
+    set:
+      config:
+        processors:
+          resourcedetection/empty: null
+    asserts:
+      - notFailedTemplate: {}

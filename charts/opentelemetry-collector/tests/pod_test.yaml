@@ -344,6 +344,122 @@ tests:
           path: spec.template.spec.initContainers[0].name
           value: RELEASE-NAME-init-container
 
+  - it: applies the scheduling and runtime settings the user chose
+    set: &podSettings
+      hostAliases:
+        - ip: 192.0.2.1
+          hostnames:
+            - example.com
+      shareProcessNamespace: true
+      priorityClassName: my-priority
+      runtimeClassName: my-runtime
+      terminationGracePeriodSeconds: 60
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: example
+                    operator: Exists
+      tolerations:
+        - key: example
+          operator: Exists
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+    asserts:
+      - isSubset:
+          path: spec.template.spec
+          content: *podSettings
+
+  - it: applies the container settings the user chose
+    set:
+      resources: &resources
+        limits:
+          memory: 1Gi
+      resizePolicy: &resizePolicy
+        - resourceName: memory
+          restartPolicy: NotRequired
+      lifecycleHooks: &lifecycleHooks
+        preStop:
+          sleep:
+            seconds: 5
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value: *resources
+      - equal:
+          path: spec.template.spec.containers[0].resizePolicy
+          value: *resizePolicy
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle
+          value: *lifecycleHooks
+
+  - it: leaves out the optional settings by default
+    asserts:
+      - notExists:
+          path: spec.template.spec.imagePullSecrets
+      - notExists:
+          path: spec.template.spec.hostAliases
+      - notExists:
+          path: spec.template.spec.shareProcessNamespace
+      - notExists:
+          path: spec.template.spec.initContainers
+      - notExists:
+          path: spec.template.spec.priorityClassName
+      - notExists:
+          path: spec.template.spec.runtimeClassName
+      - notExists:
+          path: spec.template.spec.nodeSelector
+      - notExists:
+          path: spec.template.spec.affinity
+      - notExists:
+          path: spec.template.spec.tolerations
+      - notExists:
+          path: spec.template.spec.topologySpreadConstraints
+      - notExists:
+          path: spec.template.spec.containers[0].envFrom
+      - notExists:
+          path: spec.template.spec.containers[0].lifecycle
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+      - notExists:
+          path: spec.template.spec.containers[0].resizePolicy
+      - notExists:
+          path: spec.template.spec.containers[0].resources
+
+  - it: leaves out the probe settings the user did not configure
+    set:
+      startupProbe.initialDelaySeconds: 5
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value:
+            initialDelaySeconds: 5
+            httpGet:
+              path: /
+              port: 13133
+
+  - it: does not add a ports field when every port is disabled
+    set:
+      ports: &noPorts
+        otlp:
+          enabled: false
+        otlp-http:
+          enabled: false
+        jaeger-compact:
+          enabled: false
+        jaeger-thrift:
+          enabled: false
+        jaeger-grpc:
+          enabled: false
+        zipkin:
+          enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].ports
+
 ---
 suite: pod security
 templates:

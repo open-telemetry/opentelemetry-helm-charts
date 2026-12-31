@@ -178,6 +178,19 @@ tests:
           path: apiVersion
           value: gateway.networking.k8s.io/v1beta1
 
+  - it: attaches to the Gateways the user chose
+    set:
+      httproute.enabled: true
+      httproute.parentRefs: &parentRefs
+        - name: my-gateway
+          namespace: gateways
+    asserts:
+      - equal:
+          path: spec.parentRefs
+          value: *parentRefs
+      - notExists:
+          path: metadata.annotations
+
 ---
 suite: NetworkPolicy
 templates:
@@ -257,3 +270,10 @@ tests:
       - equal:
           path: spec.egress
           value: *egressRules
+
+  - it: does not add annotations by default
+    set:
+      networkPolicy.enabled: true
+    asserts:
+      - notExists:
+          path: metadata.annotations

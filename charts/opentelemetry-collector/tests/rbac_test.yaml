@@ -356,6 +356,44 @@ tests:
               namespace: my-namespace
         template: templates/clusterrolebinding.yaml
 
+  - it: does not grant access to nodes or namespaces for other detectors
+    set:
+      presets.kubeletMetrics.enabled: true
+      presets.resourceDetection.enabled: true
+      presets.resourceDetection.k8s_api.enabled: false
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - nodes/stats
+              verbs:
+                - get
+                - watch
+                - list
+        template: templates/clusterrole.yaml
+
+  - it: binds the ClusterRole of the kubernetesObjects preset
+    set:
+      presets.kubernetesObjects.enabled: true
+    asserts:
+      - hasDocuments: *created
+        template: templates/clusterrole.yaml
+      - hasDocuments: *created
+        template: templates/clusterrolebinding.yaml
+
+  - it: does not add annotations by default
+    set:
+      clusterRole.create: true
+    asserts:
+      - notExists: &noAnnotations
+          path: metadata.annotations
+        template: templates/clusterrole.yaml
+      - notExists: *noAnnotations
+        template: templates/clusterrolebinding.yaml
+
 ---
 suite: ServiceAccount
 templates:
@@ -415,3 +453,9 @@ tests:
           path: spec.template.spec.serviceAccountName
           value: default
         template: templates/deployment.yaml
+
+  - it: does not add annotations by default
+    asserts:
+      - notExists:
+          path: metadata.annotations
+        template: templates/serviceaccount.yaml

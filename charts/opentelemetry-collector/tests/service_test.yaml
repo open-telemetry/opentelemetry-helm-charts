@@ -171,3 +171,83 @@ tests:
       - equal:
           path: metadata.annotations.example
           value: RELEASE-NAME-annotation
+
+  - it: applies the network settings the user chose
+    set:
+      service:
+        clusterIP: None
+        trafficDistribution: PreferClose
+        ipFamilyPolicy: PreferDualStack
+        ipFamilies:
+          - IPv6
+          - IPv4
+    asserts:
+      - equal:
+          path: spec.clusterIP
+          value: None
+      - equal:
+          path: spec.trafficDistribution
+          value: PreferClose
+      - equal:
+          path: spec.ipFamilyPolicy
+          value: PreferDualStack
+      - equal:
+          path: spec.ipFamilies
+          value:
+            - IPv6
+            - IPv4
+
+  - it: leaves out the optional settings by default
+    asserts:
+      - notExists:
+          path: metadata.annotations
+      - notExists:
+          path: spec.clusterIP
+      - notExists:
+          path: spec.trafficDistribution
+      - notExists:
+          path: spec.ipFamilyPolicy
+      - notExists:
+          path: spec.ipFamilies
+
+  - it: leaves out the load balancer settings the user did not configure
+    set:
+      service.type: LoadBalancer
+    asserts:
+      - notExists: *noLoadBalancerIP
+      - notExists: *noSourceRanges
+      - notExists:
+          path: spec.externalTrafficPolicy
+
+  - it: does not keep traffic on the node in deployment mode when it is enabled explicitly
+    set:
+      service.enabled: true
+    asserts:
+      - equal: *internalTrafficPolicy
+
+  - it: does not keep traffic on the node when it is created only for an ingress
+    set:
+      mode: daemonset
+      service.enabled: false
+      ingress.enabled: true
+    asserts:
+      - equal: *internalTrafficPolicy
+
+  - it: does not add a ports field when every port is disabled
+    set:
+      ports:
+        otlp:
+          enabled: false
+        otlp-http:
+          enabled: false
+        jaeger-compact:
+          enabled: false
+        jaeger-thrift:
+          enabled: false
+        jaeger-grpc:
+          enabled: false
+        zipkin:
+          enabled: false
+    asserts:
+      - notExists:
+          path: spec.ports
