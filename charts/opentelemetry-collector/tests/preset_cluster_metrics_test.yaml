@@ -99,8 +99,32 @@ tests:
       - contains: *leases
         template: templates/clusterrole.yaml
 
+  - it: uses leader election when autoscaling allows multiple replicas
+    set:
+      autoscaling.enabled: true
+      autoscaling.minReplicas: 1
+      autoscaling.maxReplicas: 3
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8s_cluster.k8s_leader_elector
+          value: k8s_leader_elector/k8s_cluster
+        template: templates/configmap.yaml
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.extensions
+          value:
+            - health_check
+            - k8s_leader_elector/k8s_cluster
+        template: templates/configmap.yaml
+      - contains: *leases
+        template: templates/clusterrole.yaml
+
   - it: does not use leader election when autoscaling allows a single replica
     set:
+      replicaCount: 2
       autoscaling.enabled: true
       autoscaling.maxReplicas: 1
     asserts:

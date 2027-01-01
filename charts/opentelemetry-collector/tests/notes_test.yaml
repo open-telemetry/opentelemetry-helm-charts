@@ -149,6 +149,16 @@ tests:
     asserts:
       - notFailedTemplate: {}
 
+  - it: fails when autoscaling allows multiple replicas to collect cluster metrics without leader election
+    set:
+      presets.clusterMetrics.enabled: true
+      presets.clusterMetrics.disableLeaderElection: true
+      autoscaling.enabled: true
+      autoscaling.maxReplicas: 3
+    asserts:
+      - failedTemplate:
+          errorPattern: requires leader election when replicaCount is greater than one, or autoscaling.maxReplicas
+
   - it: allows autoscaling with a single replica to collect cluster metrics without leader election
     set:
       presets.clusterMetrics.enabled: true

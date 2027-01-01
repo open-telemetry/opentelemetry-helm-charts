@@ -365,7 +365,7 @@ The collector can be configured to collect cluster-level metrics from the Kubern
 This feature is disabled by default. It has the following requirements:
 
 - It requires the [Kubernetes Cluster receiver](https://opentelemetry.io/docs/kubernetes/collector/components/#kubernetes-cluster-receiver) to be included in the collector, such as [k8s](https://github.com/open-telemetry/opentelemetry-collector-releases/tree/main/distributions/otelcol-k8s) version of the collector image.
-- It can run in deployment, statefulset, or daemonset mode. When multiple replicas are configured, leader election is enabled by default to prevent duplicate cluster metrics.
+- It can run in deployment, statefulset, or daemonset mode. When multiple replicas are configured, either with `replicaCount` or with `autoscaling`, leader election is enabled by default to prevent duplicate cluster metrics.
 
 To enable this feature, set the  `presets.clusterMetrics.enabled` property to `true`.
 
