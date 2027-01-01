@@ -1,0 +1,82 @@
+suite: PodDisruptionBudget
+templates:
+  - templates/pdb.yaml
+tests:
+  - it: is not created by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: uses minAvailable by default when enabled
+    set:
+      pdb.create: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: PodDisruptionBudget
+      - equal:
+          path: apiVersion
+          value: policy/v1
+      - equal:
+          path: spec
+          value:
+            minAvailable: 1
+            selector:
+              matchLabels:
+                app.kubernetes.io/name: opentelemetry-operator
+                app.kubernetes.io/component: controller-manager
+
+  - it: supports a percentage for minAvailable
+    set:
+      pdb.create: true
+      pdb.minAvailable: 75%
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 75%
+      - notExists:
+          path: spec.maxUnavailable
+
+  - it: uses only maxUnavailable when minAvailable is unset
+    set:
+      pdb.create: true
+      pdb.minAvailable: ""
+      pdb.maxUnavailable: 1
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+
+  - it: supports a percentage for maxUnavailable
+    set:
+      pdb.create: true
+      pdb.minAvailable: ""
+      pdb.maxUnavailable: 25%
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 25%
+      - notExists:
+          path: spec.minAvailable
+
+  - it: selects the operator pods when naming is overridden
+    set:
+      pdb.create: true
+      nameOverride: custom-operator
+      fullnameOverride: custom-manager
+      namespaceOverride: custom-namespace
+    asserts:
+      - equal:
+          path: metadata.name
+          value: custom-manager
+      - equal:
+          path: metadata.namespace
+          value: custom-namespace
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/name: custom-operator
+            app.kubernetes.io/component: controller-manager

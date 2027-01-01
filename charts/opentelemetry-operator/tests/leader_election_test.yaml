@@ -1,0 +1,119 @@
+suite: Leader election
+templates:
+  - templates/deployment.yaml
+  - templates/role.yaml
+  - templates/rolebinding.yaml
+tests:
+  - it: enables leader election and creates its RBAC by default
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --enable-leader-election
+        template: templates/deployment.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/role.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/rolebinding.yaml
+      - contains:
+          path: rules
+          content:
+            apiGroups:
+              - coordination.k8s.io
+            resources:
+              - leases
+            verbs:
+              - create
+              - get
+              - list
+              - update
+        template: templates/role.yaml
+      - equal: &roleName
+          path: metadata.name
+          value: RELEASE-NAME-opentelemetry-operator-leader-election
+        template: templates/role.yaml
+      - equal: *roleName
+        template: templates/rolebinding.yaml
+      - equal:
+          path: roleRef
+          value:
+            apiGroup: rbac.authorization.k8s.io
+            kind: Role
+            name: RELEASE-NAME-opentelemetry-operator-leader-election
+        template: templates/rolebinding.yaml
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: opentelemetry-operator
+              namespace: NAMESPACE
+        template: templates/rolebinding.yaml
+
+  - it: omits the flag and RBAC when leader election is disabled
+    set:
+      manager.leaderElection.enabled: false
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].args
+          content: --enable-leader-election
+        template: templates/deployment.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/role.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/rolebinding.yaml
+
+  - it: keeps leader election enabled when role creation is disabled
+    set:
+      role.create: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --enable-leader-election
+        template: templates/deployment.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/role.yaml
+      - hasDocuments:
+          count: 0
+        template: templates/rolebinding.yaml
+
+  - it: binds the configured role to the existing manager service account
+    set:
+      fullnameOverride: custom-manager
+      namespaceOverride: custom-namespace
+      manager.serviceAccount.create: false
+      manager.serviceAccount.name: existing-account
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: existing-account
+        template: templates/deployment.yaml
+      - equal: &customName
+          path: metadata.name
+          value: custom-manager-leader-election
+        template: templates/role.yaml
+      - equal: *customName
+        template: templates/rolebinding.yaml
+      - equal: &customNamespace
+          path: metadata.namespace
+          value: custom-namespace
+        template: templates/role.yaml
+      - equal: *customNamespace
+        template: templates/rolebinding.yaml
+      - equal:
+          path: roleRef
+          value:
+            apiGroup: rbac.authorization.k8s.io
+            kind: Role
+            name: custom-manager-leader-election
+        template: templates/rolebinding.yaml
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: existing-account
+              namespace: custom-namespace
+        template: templates/rolebinding.yaml
