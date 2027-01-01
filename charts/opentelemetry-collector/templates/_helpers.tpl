@@ -212,6 +212,17 @@ Allow the release namespace to be overridden
 {{- end }}
 
 {{/*
+Check whether more than one replica can run. When autoscaling is enabled, replicaCount is not used.
+*/}}
+{{- define "opentelemetry-collector.hasMultipleReplicas" -}}
+{{- if .Values.autoscaling.enabled -}}
+{{- gt (int .Values.autoscaling.maxReplicas) 1 -}}
+{{- else -}}
+{{- gt (int .Values.replicaCount) 1 -}}
+{{- end -}}
+{{- end }}
+
+{{/*
 Get HPA kind from mode.
 The capitalization is important for StatefulSet.
 */}}

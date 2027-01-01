@@ -281,7 +281,7 @@ receivers:
 {{- if and (hasKey $vals "presets") (hasKey $vals.presets "clusterMetrics") -}}
   {{- $disableLeaderElection = $vals.presets.clusterMetrics.disableLeaderElection -}}
 {{- end -}}
-{{- $hasMultipleReplicas := gt (int $vals.replicaCount) 1 -}}
+{{- $hasMultipleReplicas := eq (include "opentelemetry-collector.hasMultipleReplicas" .Values) "true" -}}
 {{- $useLeaderElection := and (or (eq $vals.mode "daemonset") $hasMultipleReplicas) (not $disableLeaderElection) -}}
 {{- $electorName := "k8s_cluster" }}
 {{- $ctx := mustMerge (dict "namespace" (include "opentelemetry-collector.namespace" .Values) "useLeaderElection" $useLeaderElection "electorName" $electorName) .Values }}
