@@ -414,6 +414,7 @@ When using this chart as a subchart, you may want to unset certain default value
 | opAMPBridge.endpoint | string | `"http://opamp-server:8080"` | Endpoint for OpAMP server |
 | opAMPBridge.description | object | `{}` | Description for additional information like non_identifying_attributes |
 | opAMPBridge.headers | object | `{}` | Headers configuration for OpAMP bridge |
+| opAMPBridge.oauth2 | object | `{}` | OAuth2 client credentials configuration for the OpAMP Server connection. |
 | opAMPBridge.capabilities | object | all capabilities `true`, see [values.yaml](./values.yaml) | Capabilities of OpAMP bridge You can learn more about OpAMP's capabilities here: https://github.com/open-telemetry/opamp-spec/blob/main/specification.md#agenttoservercapabilities |
 | opAMPBridge.componentsAllowed | object | `{}` | Components allowed for OpAMP bridge |
 | opAMPBridge.resources | object | `{"limits":{"cpu":"250m","memory":"256Mi"},"requests":{"cpu":"250m","memory":"256Mi"}}` | Resources configuration for OpAMP bridge |
