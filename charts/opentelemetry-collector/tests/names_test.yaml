@@ -116,3 +116,18 @@ tests:
           path: metadata.name
           value: RELEASE-NAME-config
         documentIndex: 1
+  - it: renders named manifests and skips disabled entries
+    set:
+      extraManifests:
+        disabled: null
+        settings:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: "{{ .Release.Name }}-settings"
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-settings
