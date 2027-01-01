@@ -1,0 +1,124 @@
+suite: presets.hostMetrics
+templates:
+  - templates/collector.yaml
+tests:
+  - it: enables host_metrics on the default daemon collector
+    asserts:
+      - isKind:
+          of: OpenTelemetryCollector
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-daemon
+      - equal:
+          path: spec.mode
+          value: daemonset
+      - equal:
+          path: spec.config.receivers.host_metrics.root_path
+          value: /hostfs
+      - contains:
+          path: spec.config.service.pipelines.metrics.receivers
+          content: host_metrics
+          count: 1
+      - contains:
+          path: spec.volumeMounts
+          content:
+            name: hostfs
+            mountPath: /hostfs
+            readOnly: true
+            mountPropagation: HostToContainer
+      - contains:
+          path: spec.volumes
+          content:
+            name: hostfs
+            hostPath:
+              path: /
+
+  - it: omits host_metrics when the daemon preset is disabled
+    set:
+      collectors.daemon.presets.hostMetrics.enabled: false
+    asserts:
+      - notExists:
+          path: spec.config.receivers.host_metrics
+      - notContains:
+          path: spec.config.service.pipelines.metrics.receivers
+          content: host_metrics
+      - notContains:
+          path: spec.volumeMounts
+          content:
+            name: hostfs
+          any: true
+      - notContains:
+          path: spec.volumes
+          content:
+            name: hostfs
+          any: true
+      - contains:
+          path: spec.volumeMounts
+          content:
+            name: varlogpods
+            mountPath: /var/log/pods
+            readOnly: true
+
+  - it: gives user config precedence and keeps the other preset settings
+    set:
+      collectors.daemon.config.receivers.host_metrics.collection_interval: 60s
+    asserts:
+      - equal:
+          path: spec.config.receivers.host_metrics.collection_interval
+          value: 60s
+      - equal:
+          path: spec.config.receivers.host_metrics.root_path
+          value: /hostfs
+      - exists:
+          path: spec.config.receivers.host_metrics.scrapers.cpu
+
+  - it: does not add host_metrics twice when the user already lists it
+    set:
+      collectors.daemon.config.service.pipelines.metrics.receivers:
+        - host_metrics
+        - otlp
+    asserts:
+      - contains:
+          path: spec.config.service.pipelines.metrics.receivers
+          content: host_metrics
+          count: 1
+      - contains:
+          path: spec.config.service.pipelines.metrics.receivers
+          content: otlp
+      - notContains:
+          path: spec.config.service.pipelines.metrics.receivers
+          content: hostmetrics
+
+  - it: uses the deprecated name when rewriting is disabled
+    set:
+      rewriteDeprecatedComponentNames: false
+    asserts:
+      - equal:
+          path: spec.config.receivers.hostmetrics.root_path
+          value: /hostfs
+      - notExists:
+          path: spec.config.receivers.host_metrics
+      - contains:
+          path: spec.config.service.pipelines.metrics.receivers
+          content: hostmetrics
+          count: 1
+      - notContains:
+          path: spec.config.service.pipelines.metrics.receivers
+          content: host_metrics
+
+  - it: keeps the receiver but does not recreate a removed metrics pipeline
+    set:
+      collectors.daemon.config.service.pipelines.metrics: null
+    asserts:
+      - equal:
+          path: spec.config.receivers.host_metrics.root_path
+          value: /hostfs
+      - notExists:
+          path: spec.config.service.pipelines.metrics
+      - contains:
+          path: spec.volumeMounts
+          content:
+            name: hostfs
+            mountPath: /hostfs
+            readOnly: true
+            mountPropagation: HostToContainer

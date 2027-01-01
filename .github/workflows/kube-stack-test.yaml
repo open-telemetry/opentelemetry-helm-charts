@@ -41,16 +41,34 @@ jobs:
       - name: Run chart-testing (install)
         run: ct install --charts charts/opentelemetry-kube-stack --helm-extra-set-args "--set=opentelemetry-operator.fullnameOverride=otel-operator"
 
+  kube-stack-unit-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup
+        uses: $/.github/actions/setup
+        with:
+          create-kind-cluster: "false"
+
+      - name: Build chart dependencies
+        run: helm dependency build charts/opentelemetry-kube-stack
+
+      - name: Run unit tests
+        run: make unit-test CHARTS=opentelemetry-kube-stack
+
   opentelemetry-kube-stack-test:
     if: always()
     runs-on: ubuntu-slim
-    needs: [kube-stack-test-matrix]
+    needs: [kube-stack-unit-test, kube-stack-test-matrix]
     steps:
-      - name: Check matrix result
+      - name: Check job results
         run: |
-          if [[ "${{ needs.kube-stack-test-matrix.result }}" == "success" ]]; then
-            echo "All matrix jobs passed!"
+          if [[ "${{ needs.kube-stack-unit-test.result }}" == "success" && "${{ needs.kube-stack-test-matrix.result }}" == "success" ]]; then
+            echo "All jobs passed!"
           else
-            echo "One or more matrix jobs failed."
+            echo "One or more jobs failed."
             exit 1
           fi
