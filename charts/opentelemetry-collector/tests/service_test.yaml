@@ -1,0 +1,253 @@
+suite: Service
+templates:
+  - templates/service.yaml
+set:
+  mode: deployment
+tests:
+  - it: selects the pods of a Deployment
+    asserts:
+      - equal: &selector
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: opentelemetry-collector
+            app.kubernetes.io/instance: RELEASE-NAME
+            component: standalone-collector
+      - equal: &internalTrafficPolicy
+          path: spec.internalTrafficPolicy
+          value: Cluster
+
+  - it: selects the pods of a StatefulSet
+    set:
+      mode: statefulset
+    asserts:
+      - equal:
+          <<: *selector
+          value:
+            app.kubernetes.io/name: opentelemetry-collector
+            app.kubernetes.io/instance: RELEASE-NAME
+            component: statefulset-collector
+      - equal: *internalTrafficPolicy
+
+  - it: is not created when it is disabled
+    set:
+      service.enabled: false
+    asserts:
+      - hasDocuments: &notCreated
+          count: 0
+
+  - it: is not created in daemonset mode by default
+    set:
+      mode: daemonset
+    asserts:
+      - hasDocuments: *notCreated
+
+  - it: keeps traffic on the node in daemonset mode
+    set:
+      mode: daemonset
+      service.enabled: true
+    asserts:
+      - equal:
+          <<: *selector
+          value:
+            app.kubernetes.io/name: opentelemetry-collector
+            app.kubernetes.io/instance: RELEASE-NAME
+            component: agent-collector
+      - equal:
+          <<: *internalTrafficPolicy
+          value: Local
+
+  - it: uses the internalTrafficPolicy the user chose in daemonset mode
+    set:
+      mode: daemonset
+      service.enabled: true
+      service.internalTrafficPolicy: Cluster
+    asserts:
+      - equal: *internalTrafficPolicy
+
+  - it: uses the internalTrafficPolicy the user chose in deployment mode
+    set:
+      service.internalTrafficPolicy: Local
+    asserts:
+      - equal:
+          <<: *internalTrafficPolicy
+          value: Local
+
+  - it: is created for an ingress in daemonset mode
+    set:
+      mode: daemonset
+      ingress.enabled: true
+    asserts:
+      - hasDocuments: &created
+          count: 1
+
+  - it: is created for an ingress even when it is disabled
+    set:
+      mode: daemonset
+      service.enabled: false
+      ingress.enabled: true
+    asserts:
+      - hasDocuments: *created
+
+  - it: exposes only the enabled ports
+    set:
+      ports:
+        otlp-http:
+          enabled: false
+        jaeger-compact:
+          enabled: false
+        jaeger-thrift:
+          enabled: false
+        jaeger-grpc:
+          enabled: false
+        zipkin:
+          enabled: false
+        metrics:
+          enabled: true
+          servicePort: 80
+          nodePort: 30888
+    asserts:
+      - equal:
+          path: spec.ports
+          value:
+            - name: metrics
+              port: 80
+              targetPort: 8888
+              nodePort: 30888
+              protocol: TCP
+            - name: otlp
+              port: 4317
+              targetPort: 4317
+              protocol: TCP
+              appProtocol: grpc
+
+  - it: applies the load balancer settings to a LoadBalancer
+    set:
+      service: &loadBalancer
+        type: LoadBalancer
+        loadBalancerIP: 192.0.2.1
+        loadBalancerSourceRanges:
+          - 198.51.100.0/24
+        externalTrafficPolicy: Local
+    asserts:
+      - equal:
+          path: spec.loadBalancerIP
+          value: 192.0.2.1
+      - equal:
+          path: spec.loadBalancerSourceRanges
+          value:
+            - 198.51.100.0/24
+      - equal: &externalTrafficPolicy
+          path: spec.externalTrafficPolicy
+          value: Local
+
+  - it: applies only the externalTrafficPolicy to a NodePort
+    set:
+      service:
+        <<: *loadBalancer
+        type: NodePort
+    asserts:
+      - notExists: &noLoadBalancerIP
+          path: spec.loadBalancerIP
+      - notExists: &noSourceRanges
+          path: spec.loadBalancerSourceRanges
+      - equal: *externalTrafficPolicy
+
+  - it: ignores the load balancer settings for a ClusterIP
+    set:
+      service:
+        <<: *loadBalancer
+        type: ClusterIP
+    asserts:
+      - notExists: *noLoadBalancerIP
+      - notExists: *noSourceRanges
+      - notExists:
+          path: spec.externalTrafficPolicy
+
+  - it: renders templates in the annotations
+    set:
+      service.annotations:
+        example: "{{ .Release.Name }}-annotation"
+    asserts:
+      - equal:
+          path: metadata.annotations.example
+          value: RELEASE-NAME-annotation
+
+  - it: applies the network settings the user chose
+    set:
+      service:
+        clusterIP: None
+        trafficDistribution: PreferClose
+        ipFamilyPolicy: PreferDualStack
+        ipFamilies:
+          - IPv6
+          - IPv4
+    asserts:
+      - equal:
+          path: spec.clusterIP
+          value: None
+      - equal:
+          path: spec.trafficDistribution
+          value: PreferClose
+      - equal:
+          path: spec.ipFamilyPolicy
+          value: PreferDualStack
+      - equal:
+          path: spec.ipFamilies
+          value:
+            - IPv6
+            - IPv4
+
+  - it: leaves out the optional settings by default
+    asserts:
+      - notExists:
+          path: metadata.annotations
+      - notExists:
+          path: spec.clusterIP
+      - notExists:
+          path: spec.trafficDistribution
+      - notExists:
+          path: spec.ipFamilyPolicy
+      - notExists:
+          path: spec.ipFamilies
+
+  - it: leaves out the load balancer settings the user did not configure
+    set:
+      service.type: LoadBalancer
+    asserts:
+      - notExists: *noLoadBalancerIP
+      - notExists: *noSourceRanges
+      - notExists:
+          path: spec.externalTrafficPolicy
+
+  - it: does not keep traffic on the node in deployment mode when it is enabled explicitly
+    set:
+      service.enabled: true
+    asserts:
+      - equal: *internalTrafficPolicy
+
+  - it: does not keep traffic on the node when it is created only for an ingress
+    set:
+      mode: daemonset
+      service.enabled: false
+      ingress.enabled: true
+    asserts:
+      - equal: *internalTrafficPolicy
+
+  - it: does not add a ports field when every port is disabled
+    set:
+      ports:
+        otlp:
+          enabled: false
+        otlp-http:
+          enabled: false
+        jaeger-compact:
+          enabled: false
+        jaeger-thrift:
+          enabled: false
+        jaeger-grpc:
+          enabled: false
+        zipkin:
+          enabled: false
+    asserts:
+      - notExists:
+          path: spec.ports

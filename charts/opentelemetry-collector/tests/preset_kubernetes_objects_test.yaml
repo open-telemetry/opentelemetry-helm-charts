@@ -1,0 +1,670 @@
+suite: presets.kubernetesObjects
+templates:
+  - templates/configmap.yaml
+  - templates/configmap-agent.yaml
+  - templates/clusterrole.yaml
+set:
+  mode: deployment
+  presets.kubernetesObjects:
+    enabled: true
+    core:
+      enabled: false
+    rbac:
+      enabled: false
+    storage:
+      enabled: false
+    networking:
+      enabled: false
+    autoscaling:
+      enabled: false
+    apiExtensions:
+      enabled: false
+tests:
+  - it: collects only the enabled groups
+    template: templates/configmap.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects
+          value:
+            objects:
+              - name: poddisruptionbudgets
+                mode: pull
+                group: policy
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - k8sobjects
+
+  - it: also watches objects when watch is enabled
+    template: templates/configmap.yaml
+    set:
+      presets.kubernetesObjects.watch: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: poddisruptionbudgets
+              mode: pull
+              group: policy
+            - name: poddisruptionbudgets
+              mode: watch
+              group: policy
+
+  - it: adds user objects to the preset objects
+    template: templates/configmap.yaml
+    set:
+      config.receivers.k8sobjects:
+        auth_type: kubeConfig
+        objects:
+          - name: widgets
+            mode: pull
+            group: example.com
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects
+          value:
+            auth_type: kubeConfig
+            objects:
+              - name: poddisruptionbudgets
+                mode: pull
+                group: policy
+              - name: widgets
+                mode: pull
+                group: example.com
+
+  - it: shares the receiver with the kubernetesEvents preset
+    template: templates/configmap.yaml
+    set:
+      presets.kubernetesEvents.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: poddisruptionbudgets
+              mode: pull
+              group: policy
+            - name: events
+              mode: watch
+              group: events.k8s.io
+              exclude_watch_type:
+                - DELETED
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - k8sobjects
+
+  - it: does not use leader election in deployment mode
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.k8s_leader_elector
+        template: templates/configmap.yaml
+      - notContains: &leases
+          path: rules
+          content:
+            apiGroups:
+              - coordination.k8s.io
+            resources:
+              - leases
+          any: true
+        template: templates/clusterrole.yaml
+
+  - it: uses leader election in daemonset mode
+    set:
+      mode: daemonset
+      config:
+        extensions:
+          pprof: {}
+        service:
+          extensions:
+            - health_check
+            - pprof
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.k8s_leader_elector
+          value: k8s_leader_elector/k8s_objects
+        template: templates/configmap-agent.yaml
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: extensions["k8s_leader_elector/k8s_objects"]
+          value:
+            auth_type: serviceAccount
+            lease_name: k8s.objects.receiver.opentelemetry.io
+            lease_namespace: NAMESPACE
+        template: templates/configmap-agent.yaml
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.extensions
+          value:
+            - health_check
+            - pprof
+            - k8s_leader_elector/k8s_objects
+        template: templates/configmap-agent.yaml
+      - contains: *leases
+        template: templates/clusterrole.yaml
+
+  - it: does not use leader election in daemonset mode when disabled
+    set:
+      mode: daemonset
+      presets.kubernetesObjects.disableLeaderElection: true
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.k8s_leader_elector
+        template: templates/configmap-agent.yaml
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.extensions
+          value:
+            - health_check
+        template: templates/configmap-agent.yaml
+      - notContains: *leases
+        template: templates/clusterrole.yaml
+
+  - it: collects and grants access to core objects
+    set:
+      presets.kubernetesObjects.policy.enabled: false
+      presets.kubernetesObjects.core.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: namespaces
+              mode: pull
+            - name: pods
+              mode: pull
+            - name: nodes
+              mode: pull
+            - name: services
+              mode: pull
+            - name: serviceaccounts
+              mode: pull
+            - name: deployments
+              mode: pull
+              group: apps
+            - name: replicasets
+              mode: pull
+              group: apps
+            - name: daemonsets
+              mode: pull
+              group: apps
+            - name: statefulsets
+              mode: pull
+              group: apps
+            - name: jobs
+              mode: pull
+              group: batch
+            - name: cronjobs
+              mode: pull
+              group: batch
+        template: templates/configmap.yaml
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - namespaces
+                - pods
+                - nodes
+                - services
+                - serviceaccounts
+              verbs:
+                - get
+                - list
+                - watch
+            - apiGroups:
+                - apps
+              resources:
+                - deployments
+                - replicasets
+                - daemonsets
+                - statefulsets
+              verbs:
+                - get
+                - list
+                - watch
+            - apiGroups:
+                - batch
+              resources:
+                - jobs
+                - cronjobs
+              verbs:
+                - get
+                - list
+                - watch
+        template: templates/clusterrole.yaml
+
+  - it: collects and grants access to RBAC objects
+    set:
+      presets.kubernetesObjects.policy.enabled: false
+      presets.kubernetesObjects.rbac.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: roles
+              mode: pull
+              group: rbac.authorization.k8s.io
+            - name: rolebindings
+              mode: pull
+              group: rbac.authorization.k8s.io
+            - name: clusterroles
+              mode: pull
+              group: rbac.authorization.k8s.io
+            - name: clusterrolebindings
+              mode: pull
+              group: rbac.authorization.k8s.io
+        template: templates/configmap.yaml
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - rbac.authorization.k8s.io
+              resources:
+                - roles
+                - rolebindings
+                - clusterroles
+                - clusterrolebindings
+              verbs:
+                - get
+                - list
+                - watch
+        template: templates/clusterrole.yaml
+
+  - it: collects and grants access to storage objects
+    set:
+      presets.kubernetesObjects.policy.enabled: false
+      presets.kubernetesObjects.storage.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: storageclasses
+              mode: pull
+              group: storage.k8s.io
+            - name: persistentvolumes
+              mode: pull
+            - name: persistentvolumeclaims
+              mode: pull
+        template: templates/configmap.yaml
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - ""
+              resources:
+                - persistentvolumes
+                - persistentvolumeclaims
+              verbs:
+                - get
+                - list
+                - watch
+            - apiGroups:
+                - storage.k8s.io
+              resources:
+                - storageclasses
+              verbs:
+                - get
+                - list
+                - watch
+        template: templates/clusterrole.yaml
+
+  - it: collects and grants access to networking objects
+    set:
+      presets.kubernetesObjects.policy.enabled: false
+      presets.kubernetesObjects.networking.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: ingresses
+              mode: pull
+              group: networking.k8s.io
+            - name: networkpolicies
+              mode: pull
+              group: networking.k8s.io
+        template: templates/configmap.yaml
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - networking.k8s.io
+              resources:
+                - ingresses
+                - networkpolicies
+              verbs:
+                - get
+                - list
+                - watch
+        template: templates/clusterrole.yaml
+
+  - it: collects and grants access to horizontal pod autoscalers
+    set:
+      presets.kubernetesObjects.policy.enabled: false
+      presets.kubernetesObjects.autoscaling.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: horizontalpodautoscalers
+              mode: pull
+              group: autoscaling
+        template: templates/configmap.yaml
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - autoscaling
+              resources:
+                - horizontalpodautoscalers
+              verbs:
+                - get
+                - list
+                - watch
+        template: templates/clusterrole.yaml
+
+  - it: collects and grants access to vertical pod autoscalers
+    set:
+      presets.kubernetesObjects.policy.enabled: false
+      presets.kubernetesObjects.autoscaling.enabled: true
+      presets.kubernetesObjects.autoscaling.vpa.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: horizontalpodautoscalers
+              mode: pull
+              group: autoscaling
+            - name: verticalpodautoscalers
+              mode: pull
+              group: autoscaling.k8s.io
+        template: templates/configmap.yaml
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - autoscaling
+              resources:
+                - horizontalpodautoscalers
+              verbs:
+                - get
+                - list
+                - watch
+            - apiGroups:
+                - autoscaling.k8s.io
+              resources:
+                - verticalpodautoscalers
+              verbs:
+                - get
+                - list
+                - watch
+        template: templates/clusterrole.yaml
+
+  - it: collects and grants access to custom resource definitions
+    set:
+      presets.kubernetesObjects.policy.enabled: false
+      presets.kubernetesObjects.apiExtensions.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: customresourcedefinitions
+              mode: pull
+              group: apiextensions.k8s.io
+        template: templates/configmap.yaml
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - apiextensions.k8s.io
+              resources:
+                - customresourcedefinitions
+              verbs:
+                - get
+                - list
+                - watch
+        template: templates/clusterrole.yaml
+
+  - it: grants access to pod disruption budgets
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - policy
+              resources:
+                - poddisruptionbudgets
+              verbs:
+                - get
+                - list
+                - watch
+        template: templates/clusterrole.yaml
+
+  - it: only watches events and grants access to them
+    set:
+      presets.kubernetesObjects.policy.enabled: false
+      presets.kubernetesObjects.events.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: events
+              mode: watch
+              group: events.k8s.io
+              exclude_watch_type:
+                - DELETED
+        template: templates/configmap.yaml
+      - equal:
+          path: rules
+          value:
+            - apiGroups:
+                - events.k8s.io
+              resources:
+                - events
+              verbs:
+                - get
+                - list
+                - watch
+        template: templates/clusterrole.yaml
+
+  - it: also watches the objects of every group when watch is enabled
+    template: templates/configmap.yaml
+    set:
+      presets.kubernetesObjects:
+        watch: true
+        core:
+          enabled: true
+        rbac:
+          enabled: true
+        storage:
+          enabled: true
+        networking:
+          enabled: true
+        autoscaling:
+          enabled: true
+          vpa:
+            enabled: true
+        apiExtensions:
+          enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.k8sobjects.objects
+          value:
+            - name: namespaces
+              mode: pull
+            - name: namespaces
+              mode: watch
+            - name: pods
+              mode: pull
+            - name: pods
+              mode: watch
+            - name: nodes
+              mode: pull
+            - name: nodes
+              mode: watch
+            - name: services
+              mode: pull
+            - name: services
+              mode: watch
+            - name: serviceaccounts
+              mode: pull
+            - name: serviceaccounts
+              mode: watch
+            - name: deployments
+              mode: pull
+              group: apps
+            - name: deployments
+              mode: watch
+              group: apps
+            - name: replicasets
+              mode: pull
+              group: apps
+            - name: replicasets
+              mode: watch
+              group: apps
+            - name: daemonsets
+              mode: pull
+              group: apps
+            - name: daemonsets
+              mode: watch
+              group: apps
+            - name: statefulsets
+              mode: pull
+              group: apps
+            - name: statefulsets
+              mode: watch
+              group: apps
+            - name: jobs
+              mode: pull
+              group: batch
+            - name: jobs
+              mode: watch
+              group: batch
+            - name: cronjobs
+              mode: pull
+              group: batch
+            - name: cronjobs
+              mode: watch
+              group: batch
+            - name: roles
+              mode: pull
+              group: rbac.authorization.k8s.io
+            - name: roles
+              mode: watch
+              group: rbac.authorization.k8s.io
+            - name: rolebindings
+              mode: pull
+              group: rbac.authorization.k8s.io
+            - name: rolebindings
+              mode: watch
+              group: rbac.authorization.k8s.io
+            - name: clusterroles
+              mode: pull
+              group: rbac.authorization.k8s.io
+            - name: clusterroles
+              mode: watch
+              group: rbac.authorization.k8s.io
+            - name: clusterrolebindings
+              mode: pull
+              group: rbac.authorization.k8s.io
+            - name: clusterrolebindings
+              mode: watch
+              group: rbac.authorization.k8s.io
+            - name: storageclasses
+              mode: pull
+              group: storage.k8s.io
+            - name: storageclasses
+              mode: watch
+              group: storage.k8s.io
+            - name: persistentvolumes
+              mode: pull
+            - name: persistentvolumes
+              mode: watch
+            - name: persistentvolumeclaims
+              mode: pull
+            - name: persistentvolumeclaims
+              mode: watch
+            - name: ingresses
+              mode: pull
+              group: networking.k8s.io
+            - name: ingresses
+              mode: watch
+              group: networking.k8s.io
+            - name: networkpolicies
+              mode: pull
+              group: networking.k8s.io
+            - name: networkpolicies
+              mode: watch
+              group: networking.k8s.io
+            - name: horizontalpodautoscalers
+              mode: pull
+              group: autoscaling
+            - name: horizontalpodautoscalers
+              mode: watch
+              group: autoscaling
+            - name: verticalpodautoscalers
+              mode: pull
+              group: autoscaling.k8s.io
+            - name: verticalpodautoscalers
+              mode: watch
+              group: autoscaling.k8s.io
+            - name: poddisruptionbudgets
+              mode: pull
+              group: policy
+            - name: poddisruptionbudgets
+              mode: watch
+              group: policy
+            - name: customresourcedefinitions
+              mode: pull
+              group: apiextensions.k8s.io
+            - name: customresourcedefinitions
+              mode: watch
+              group: apiextensions.k8s.io
+
+  - it: does not configure an unused leader elector in deployment mode
+    template: templates/configmap.yaml
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: extensions["k8s_leader_elector/k8s_objects"]

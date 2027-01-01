@@ -1,0 +1,361 @@
+suite: internalTelemetryViaOTLP
+templates:
+  - templates/configmap.yaml
+set:
+  mode: deployment
+tests:
+  - it: sends every signal to the shared endpoint with the shared headers
+    set:
+      internalTelemetryViaOTLP:
+        endpoint: http://shared:4318
+        headers: &sharedHeaders
+          - name: tenant
+            value: shared
+        traces:
+          enabled: true
+        metrics:
+          enabled: true
+        logs:
+          enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.traces
+          value: &sharedProcessors
+            processors:
+              - batch:
+                  exporter:
+                    otlp: &sharedExporter
+                      protocol: http/protobuf
+                      endpoint: http://shared:4318
+                      headers: *sharedHeaders
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.logs
+          value: *sharedProcessors
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.metrics
+          value:
+            readers:
+              - periodic:
+                  exporter:
+                    otlp: *sharedExporter
+
+  - it: prefers the endpoint and headers of each signal
+    set:
+      internalTelemetryViaOTLP:
+        endpoint: http://shared:4318
+        headers: *sharedHeaders
+        traces:
+          enabled: true
+          endpoint: http://traces:4318
+          headers:
+            - name: tenant
+              value: traces
+        metrics:
+          enabled: true
+          endpoint: http://metrics:4318
+          headers:
+            - name: tenant
+              value: metrics
+        logs:
+          enabled: true
+          endpoint: http://logs:4318
+          headers:
+            - name: tenant
+              value: logs
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.traces.processors[0].batch.exporter.otlp
+          value:
+            protocol: http/protobuf
+            endpoint: http://traces:4318
+            headers:
+              - name: tenant
+                value: traces
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.metrics.readers[0].periodic.exporter.otlp
+          value:
+            protocol: http/protobuf
+            endpoint: http://metrics:4318
+            headers:
+              - name: tenant
+                value: metrics
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.logs.processors[0].batch.exporter.otlp
+          value:
+            protocol: http/protobuf
+            endpoint: http://logs:4318
+            headers:
+              - name: tenant
+                value: logs
+
+  - it: does not send headers when none are set
+    set:
+      internalTelemetryViaOTLP:
+        endpoint: http://shared:4318
+        traces:
+          enabled: true
+        metrics:
+          enabled: true
+        logs:
+          enabled: true
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.traces.processors[0].batch.exporter.otlp.headers
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.metrics.readers[0].periodic.exporter.otlp.headers
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.logs.processors[0].batch.exporter.otlp.headers
+
+  - it: sends the headers of each signal when there are no shared headers
+    set:
+      internalTelemetryViaOTLP:
+        endpoint: http://shared:4318
+        traces:
+          enabled: true
+          headers:
+            - name: tenant
+              value: traces
+        metrics:
+          enabled: true
+          headers:
+            - name: tenant
+              value: metrics
+        logs:
+          enabled: true
+          headers:
+            - name: tenant
+              value: logs
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.traces.processors[0].batch.exporter.otlp.headers
+          value:
+            - name: tenant
+              value: traces
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.metrics.readers[0].periodic.exporter.otlp.headers
+          value:
+            - name: tenant
+              value: metrics
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.logs.processors[0].batch.exporter.otlp.headers
+          value:
+            - name: tenant
+              value: logs
+
+  - it: stops scraping its own metrics when it sends them over OTLP
+    set:
+      internalTelemetryViaOTLP.endpoint: http://shared:4318
+      internalTelemetryViaOTLP.metrics.enabled: true
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.prometheus
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - otlp
+
+  - it: sends metrics over OTLP when the user removed the metrics pipeline
+    set:
+      internalTelemetryViaOTLP.endpoint: http://shared:4318
+      internalTelemetryViaOTLP.metrics.enabled: true
+      config.service.pipelines.metrics: null
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics
+      - lengthEqual:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.metrics.readers
+          count: 1
+
+  - it: keeps scraping its own metrics when it sends only traces and logs over OTLP
+    set:
+      internalTelemetryViaOTLP.endpoint: http://shared:4318
+      internalTelemetryViaOTLP.traces.enabled: true
+      internalTelemetryViaOTLP.logs.enabled: true
+      config.service.telemetry.logs.level: debug
+    asserts:
+      - contains:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          content: prometheus
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.metrics.readers[0].pull
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.logs.level
+          value: debug
+
+  - it: does not send telemetry over OTLP by default
+    set:
+      internalTelemetryViaOTLP.endpoint: http://shared:4318
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.traces
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.logs
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.metrics.readers[0].pull
+
+---
+suite: telemetry.resourceAttributes
+templates:
+  - templates/configmap.yaml
+set:
+  mode: deployment
+  telemetry.resourceAttributes.default:
+    k8s.namespace.name:
+      enabled: false
+    k8s.node.name:
+      enabled: false
+    k8s.node.ip:
+      enabled: false
+    k8s.pod.ip:
+      enabled: false
+tests:
+  - it: renders only the enabled default attributes
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.resource
+          value:
+            attributes:
+              - name: host.name
+                value: ${env:OTEL_K8S_NODE_NAME}
+              - name: k8s.pod.name
+                value: ${env:OTEL_K8S_POD_NAME}
+
+  - it: adds extra attributes as strings and prefers them over the defaults
+    set:
+      telemetry.resourceAttributes.extra:
+        host.name: my-host
+        shard: 5
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.resource.attributes
+          value:
+            - name: host.name
+              value: my-host
+            - name: k8s.pod.name
+              value: ${env:OTEL_K8S_POD_NAME}
+            - name: shard
+              value: "5"
+
+  - it: converts a resource map in the config to a list and prefers it over the values
+    set:
+      telemetry.resourceAttributes.extra:
+        team: from-extra
+      config.service.telemetry.resource:
+        team: from-config
+        host.name: null
+    asserts:
+      - equal: &convertedAttributes
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.resource.attributes
+          value:
+            - name: k8s.pod.name
+              value: ${env:OTEL_K8S_POD_NAME}
+            - name: team
+              value: from-config
+
+  - it: converts an attributes map in the config to a list
+    set:
+      telemetry.resourceAttributes.extra:
+        team: from-extra
+      config.service.telemetry.resource.attributes:
+        team: from-config
+        host.name: null
+    asserts:
+      - equal: *convertedAttributes
+
+  - it: appends an attributes list in the config and replaces attributes with the same name
+    set:
+      telemetry.resourceAttributes.extra:
+        team: from-extra
+      config.service.telemetry.resource.attributes:
+        - name: team
+          value: from-config
+        - name: host.name
+          value: my-host
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.resource.attributes
+          value:
+            - name: k8s.pod.name
+              value: ${env:OTEL_K8S_POD_NAME}
+            - name: team
+              value: from-config
+            - name: host.name
+              value: my-host
+
+  - it: does not render a resource when there are no attributes
+    set:
+      telemetry.resourceAttributes.default:
+        host.name:
+          enabled: false
+        k8s.pod.name:
+          enabled: false
+      config.service.telemetry.resource:
+        team: null
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.resource
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.telemetry.metrics
+
+  - it: fails when the resource in the config is not a map
+    set:
+      config.service.telemetry.resource: team=a
+    asserts:
+      - failedTemplate:
+          errorPattern: config.service.telemetry.resource must be a map

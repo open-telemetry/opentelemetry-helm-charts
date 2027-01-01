@@ -4,7 +4,7 @@ These upgrade guidelines only contain instructions for version upgrades which re
 If the version you want to upgrade to is not listed here, then there is nothing to do for you.
 Just upgrade and enjoy.
 
-## 0.185.1 to 0.186.0
+## 0.185.2 to 0.186.0
 
 The default for `extraManifests` changed from `[]` to `null` so Helm can accept either a list or a map without type conflicts.
 Existing lists still work. If a custom template calls `len` on `.Values.extraManifests` when the value is unset, use

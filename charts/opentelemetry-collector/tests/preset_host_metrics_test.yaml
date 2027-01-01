@@ -1,0 +1,153 @@
+suite: presets.hostMetrics
+templates:
+  - templates/configmap-agent.yaml
+set:
+  mode: daemonset
+  presets.hostMetrics.enabled: true
+tests:
+  - it: adds the receiver to the metrics pipeline
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - otlp
+            - prometheus
+            - host_metrics
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.root_path
+          value: /hostfs
+
+  - it: gives user config precedence and keeps the other preset settings
+    set:
+      config.receivers.host_metrics:
+        collection_interval: 60s
+        scrapers:
+          filesystem:
+            exclude_fs_types:
+              fs_types:
+                - tmpfs
+          processes: {}
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.collection_interval
+          value: 60s
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.root_path
+          value: /hostfs
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.scrapers.filesystem.exclude_fs_types
+          value:
+            fs_types:
+              - tmpfs
+            match_type: strict
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.scrapers.cpu
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.scrapers.processes
+
+  - it: lets users clear the settings of one scraper
+    set:
+      config.receivers.host_metrics.scrapers.filesystem: null
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.scrapers.filesystem
+          value: null
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.root_path
+          value: /hostfs
+
+  - it: merges user config that uses the deprecated name
+    values:
+      - ../ci/preset-hostmetrics-deprecated-name-values.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.collection_interval
+          value: 60s
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.root_path
+          value: /hostfs
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.hostmetrics
+
+  - it: uses the deprecated name when rewriting is disabled
+    values:
+      - ../ci/preset-hostmetrics-legacy-name-values.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.hostmetrics.collection_interval
+          value: 60s
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.hostmetrics.root_path
+          value: /hostfs
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.receivers
+          value:
+            - otlp
+            - prometheus
+            - hostmetrics
+
+  - it: does not add the filesystem scraper in hardened mode
+    set:
+      presets.hostMetrics.hardenedMode: true
+    asserts:
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.scrapers.cpu
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.scrapers.filesystem
+
+  - it: lets users add the filesystem scraper in hardened mode
+    set:
+      presets.hostMetrics.hardenedMode: true
+      config.receivers.host_metrics.scrapers.filesystem:
+        include_mount_points:
+          match_type: strict
+          mount_points:
+            - /data
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.host_metrics.scrapers.filesystem
+          value:
+            include_mount_points:
+              match_type: strict
+              mount_points:
+                - /data

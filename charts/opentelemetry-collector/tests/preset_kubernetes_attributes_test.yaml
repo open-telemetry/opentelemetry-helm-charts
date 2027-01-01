@@ -1,0 +1,352 @@
+suite: presets.kubernetesAttributes
+templates:
+  - templates/configmap-agent.yaml
+set:
+  mode: daemonset
+  presets.kubernetesAttributes.enabled: true
+tests:
+  - it: adds the processor first in every pipeline
+    asserts:
+      - equal: &processorFirst
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - k8s_attributes
+            - memory_limiter
+            - batch
+      - equal:
+          <<: *processorFirst
+          innerPath: service.pipelines.metrics.processors
+      - equal:
+          <<: *processorFirst
+          innerPath: service.pipelines.traces.processors
+
+  - it: does not recreate a pipeline the user removed
+    set:
+      config.service.pipelines.traces: null
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.traces
+
+  - it: does not recreate any pipeline the user removed
+    set:
+      config.service.pipelines:
+        logs: null
+        metrics: null
+        traces: null
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.traces
+
+  - it: limits the processor to its own node
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.filter.node_from_env_var
+          value: K8S_NODE_NAME
+
+  - it: gives user config precedence and keeps the other preset settings
+    set:
+      config.processors.k8s_attributes:
+        passthrough: true
+        extract:
+          metadata:
+            - k8s.pod.name
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.passthrough
+          value: true
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.extract
+          value:
+            metadata:
+              - k8s.pod.name
+            otel_annotations: true
+      - lengthEqual:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.pod_association
+          count: 3
+
+  - it: keeps the position the user chose for the processor
+    values:
+      - ../ci/deprecated-k8sattributes-no-warning-values.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - memory_limiter
+            - batch
+            - k8s_attributes
+
+  - it: merges user config that uses the deprecated name and keeps its position
+    values:
+      - ../ci/deprecated-k8sattributes-processor-values.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.passthrough
+          value: true
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.extract
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8sattributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - memory_limiter
+            - batch
+            - k8s_attributes
+
+  - it: uses the deprecated name when rewriting is disabled
+    values:
+      - ../ci/preset-kubernetesattributes-legacy-name-values.yaml
+    asserts:
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8sattributes.extract
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - k8sattributes
+            - memory_limiter
+            - batch
+
+  - it: associates profiles by container ID first
+    set:
+      presets.profiling.enabled: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.profiles.processors
+          value:
+            - k8s_attributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.pod_association[0]
+          value:
+            sources:
+              - from: resource_attribute
+                name: container.id
+      - lengthEqual:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.pod_association
+          count: 4
+
+  - it: does not add a second container ID association for profiles
+    set:
+      presets.profiling.enabled: true
+      config.processors.k8s_attributes.pod_association:
+        - sources:
+            - from: connection
+        - sources:
+            - from: resource_attribute
+              name: container.id
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.pod_association
+          value:
+            - sources:
+                - from: connection
+            - sources:
+                - from: resource_attribute
+                  name: container.id
+
+  - it: does not extract all pod labels and annotations by default
+    asserts:
+      - notExists: &noLabels
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.extract.labels
+      - notExists: &noAnnotations
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.extract.annotations
+
+  - it: extracts all pod labels
+    set:
+      presets.kubernetesAttributes.extractAllPodLabels: true
+    asserts:
+      - equal:
+          <<: *noLabels
+          value: &everyKey
+            - tag_name: $$1
+              key_regex: (.*)
+              from: pod
+      - notExists: *noAnnotations
+
+  - it: extracts all pod annotations
+    set:
+      presets.kubernetesAttributes.extractAllPodAnnotations: true
+    asserts:
+      - equal:
+          <<: *noAnnotations
+          value: *everyKey
+      - notExists: *noLabels
+
+  - it: keeps the position the user chose in every pipeline
+    set:
+      presets.profiling.enabled: true
+      config:
+        processors:
+          k8s_attributes: {}
+        service:
+          pipelines:
+            logs:
+              processors:
+                - batch
+                - k8s_attributes
+            metrics:
+              processors:
+                - batch
+                - k8s_attributes
+            traces:
+              processors:
+                - batch
+                - k8s_attributes
+            profiles:
+              processors:
+                - batch
+                - k8s_attributes
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - batch
+            - k8s_attributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.processors
+          value:
+            - batch
+            - k8s_attributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.traces.processors
+          value:
+            - batch
+            - k8s_attributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.profiles.processors
+          value:
+            - batch
+            - k8s_attributes
+
+  - it: keeps the position the user chose in every pipeline when rewriting is disabled
+    set:
+      presets.profiling.enabled: true
+      rewriteDeprecatedComponentNames: false
+      config:
+        processors:
+          k8sattributes: {}
+        service:
+          pipelines:
+            logs:
+              processors:
+                - batch
+                - k8sattributes
+            metrics:
+              processors:
+                - batch
+                - k8sattributes
+            traces:
+              processors:
+                - batch
+                - k8sattributes
+            profiles:
+              processors:
+                - batch
+                - k8sattributes
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.processors
+          value:
+            - batch
+            - k8sattributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.metrics.processors
+          value:
+            - batch
+            - k8sattributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.traces.processors
+          value:
+            - batch
+            - k8sattributes
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.profiles.processors
+          value:
+            - batch
+            - k8sattributes
+
+---
+suite: presets.kubernetesAttributes in deployment mode
+templates:
+  - templates/configmap.yaml
+set:
+  mode: deployment
+  presets.kubernetesAttributes.enabled: true
+tests:
+  - it: does not limit the processor to its own node
+    asserts:
+      - exists:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: processors.k8s_attributes.filter

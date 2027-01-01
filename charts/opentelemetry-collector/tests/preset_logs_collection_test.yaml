@@ -1,0 +1,169 @@
+suite: presets.logsCollection
+templates:
+  - templates/configmap-agent.yaml
+set:
+  mode: daemonset
+  presets.logsCollection.enabled: true
+tests:
+  - it: adds the receiver to the logs pipeline and excludes the collector's own logs
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - file_log
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log.exclude
+          value:
+            - /var/log/pods/NAMESPACE_RELEASE-NAME-opentelemetry-collector*_*/opentelemetry-collector/*.log
+
+  - it: does not exclude the collector's own logs when includeCollectorLogs is true
+    set:
+      presets.logsCollection.includeCollectorLogs: true
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log.exclude
+          value: []
+
+  - it: gives user config precedence and keeps the other preset settings
+    set:
+      config.receivers.file_log:
+        start_at: beginning
+        poll_interval: 1s
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log.start_at
+          value: beginning
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log.poll_interval
+          value: 1s
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log.include
+          value:
+            - /var/log/pods/*/*/*.log
+
+  - it: merges user config that uses the deprecated name
+    values:
+      - ../ci/preset-logscollection-deprecated-name-values.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log.exclude
+          value:
+            - /var/log/pods/extra-exclude_*/*/*.log
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log.include
+          value:
+            - /var/log/pods/*/*/*.log
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.filelog
+
+  - it: uses the deprecated name when rewriting is disabled
+    values:
+      - ../ci/preset-logscollection-legacy-name-values.yaml
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.filelog.exclude
+          value:
+            - /var/log/pods/extra-exclude_*/*/*.log
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.filelog.include
+          value:
+            - /var/log/pods/*/*/*.log
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - otlp
+            - filelog
+
+  - it: does not add the receiver twice when the user already lists it
+    set:
+      config.service.pipelines.logs.receivers:
+        - file_log
+        - otlp
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.pipelines.logs.receivers
+          value:
+            - file_log
+            - otlp
+
+  - it: adds file_storage alongside user extensions when storing checkpoints
+    set:
+      presets.logsCollection.storeCheckpoints: true
+      config:
+        extensions:
+          file_storage:
+            timeout: 5s
+          pprof: {}
+        service:
+          extensions:
+            - health_check
+            - pprof
+    asserts:
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log.storage
+          value: file_storage
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: extensions.file_storage
+          value:
+            directory: /var/lib/otelcol
+            timeout: 5s
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.extensions
+          value:
+            - health_check
+            - pprof
+            - file_storage
+
+  - it: does not add file_storage by default
+    asserts:
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: receivers.file_log.storage
+      - notExists:
+          path: data.relay
+          parse: yaml
+          innerPath: extensions.file_storage
+      - equal:
+          path: data.relay
+          parse: yaml
+          innerPath: service.extensions
+          value:
+            - health_check
